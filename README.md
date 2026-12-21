@@ -6,13 +6,13 @@ Unlike the predecessor, all puzzles are hand-made, and the new mechanics will be
 
 ## New Mechanics
 - Gray Pieces
-  - [![Gray Piece](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/graypiece.png)]
+  - ![Gray Piece](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/graypiece.png)
   - Cannot be cut, like already cut pieces in bin puzzles.
 - Golden Pieces
-  - [![Golden Piece](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/goldpiece.png)]
+  - ![Golden Piece](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/goldpiece.png)
   - Can be cut infinitely. For Example:
-  - [![Golden Piece being cut](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/goldpiece_cut1.png)]
-  - [![The Same Piece of Golden Piece, being cut again](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/goldpiece_cut2.png)]
+  - ![Golden Piece being cut](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/goldpiece_cut1.png)
+  - ![The Same Piece of Golden Piece, being cut again](https://raw.githubusercontent.com/TRRESTGHGYTCFTGBCXSZD/douzhipinpan/main/markdown_stuff/goldpiece_cut2.png)
 
 ## QOL
 - Puzzle select also includes the last unsolved level, removing the need of solving the puzzle.
