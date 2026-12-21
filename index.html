@@ -348,6 +348,7 @@ body.inBin .worldCap:after{content:"";position:absolute;bottom:0;left:0;width:10
 body.inBin #pauseDlg .effects-options input:checked+span{background:#e3eacb;color:#354233;border-color:#6d7f46;box-shadow:inset 0 0 0 1px #6d7f46}
 @media(max-height:435px) and (min-width:520px){
  #pauseDlg .card:has(#downBtn[hidden]) #replayBtn,#pauseDlg #replayBtn[hidden]+#downBtn{grid-column:1/-1}
+ #pauseDlg #utopiaBtn{grid-column:1/-1}
  #pauseDlg .effects-setting{grid-column:1}
 }
 /* Leave room for the open page on the way back. */
@@ -364,6 +365,18 @@ body.inBin #pauseDlg .effects-options input:checked+span{background:#e3eacb;colo
 #fold.invite.open #peek{animation:paperLook .59s .08s both}
 #fold.open #waving{transform-box:view-box;transform-origin:131px 66px;animation:paperWave .52s .55s ease-in-out 3}
 @keyframes paperWave{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(37deg)}}
+/* Until someone has been through it, the corner is named the way the bin names itself: a bubble pointing at it. */
+#paperAsk{position:absolute;z-index:5;right:clamp(8px,2.6vw,14px);top:calc(clamp(142px,39vw,178px)*.7 + 12px);
+  display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:7px 12px 7px 14px;white-space:nowrap;border-radius:16px;
+  border:2px solid #135650;color:#0b3c37;font:inherit;font-weight:900;font-size:clamp(14px,3.85vw,17px);line-height:1.15;letter-spacing:-.03em;
+  background:linear-gradient(#f3feff,#8edaf5);box-shadow:inset 0 0 0 2px #fbffff,0 4px 0 #1e6f7a,0 7px 10px #0d3a4045;
+  cursor:pointer;touch-action:manipulation;transform-origin:calc(100% - 28px) 0;animation:askPop .46s cubic-bezier(.24,.76,.15,1) both}
+#paperAsk::after{content:"";position:absolute;right:21px;top:-9px;width:13px;height:13px;
+  background:#f3feff;border-left:2px solid #135650;border-top:2px solid #135650;transform:rotate(45deg)}
+#paperAsk svg{height:1.48em;width:1.48em;flex:none}
+#paperAsk[hidden]{display:none}
+@keyframes askPop{0%{transform:scale(.35);opacity:0}65%{transform:scale(1.07);opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){#paperAsk{animation:none}}
 @keyframes pagePeek{0%{transform:scale(.025)}55%{transform:scale(.78,.62)}83%{transform:scale(.96)}100%{transform:scale(.91)}}
 @media(prefers-reduced-motion:reduce){
  #fold.invite.arrive,#fold.invite.open #peek,#fold.open #waving{animation:none}
@@ -458,6 +471,7 @@ body.inBin #hint{color:var(--worldMuted)}
  </svg>
  <span data-i18n="paper.go"></span>
 </button>
+<button id="paperAsk" type="button" hidden><span data-i18n="paper.leave"></span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.6" fill="#1d7480"/><path d="M8.2 15.8 15.6 8.4M10.2 8.2h5.6v5.6" fill="none" stroke="#f2feff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </section>
 <footer>
   <div class="hint-slot">
@@ -506,6 +520,7 @@ body.inBin #hint{color:var(--worldMuted)}
   <button class="secondary worldBack" type="button" id="upBtn" hidden><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markHome" xlink:href="#markHome"/></svg><span data-i18n="paper.back">원래 세계로 돌아가기</span><small></small></button>
   <button class="secondary" id="replayBtn" hidden data-i18n="replay">지난 판 다시 하기</button>
   <button class="secondary" id="downBtn" hidden data-i18n="bin.down">쓰레기통으로 내려가기</button>
+  <button class="secondary" id="utopiaBtn" hidden data-i18n="paper.leave">유토피아로 떠나기</button>
   <label class="language-setting">
     <span data-i18n="settings.language">언어</span>
     <select data-language-select>
@@ -567,14 +582,14 @@ body.inBin #hint{color:var(--worldMuted)}
 <script src="messages.js?v=17"></script>
 <script>
 const paperText={
-  ko:['유토피아로','원래 세계로 돌아가기','문이 열리지 않아요. 다시 시도해 주세요.'],
-  en:['To Utopia','Back to the original world','Could not open Utopia. Please try again.'],
-  ja:['ユートピアへ','元の世界に戻る','ユートピアを開けませんでした。もう一度お試しください。'],
-  'zh-Hans':['前往乌托邦','回到原来的世界','无法进入乌托邦，请重试。'],
-  'zh-Hant':['前往烏托邦','回到原來的世界','無法進入烏托邦，請再試一次。']
+  ko:['유토피아로','원래 세계로 돌아가기','문이 열리지 않아요. 다시 시도해 주세요.','유토피아로 떠나기'],
+  en:['To Utopia','Back to the original world','Could not open Utopia. Please try again.','Leave for Utopia'],
+  ja:['ユートピアへ','元の世界に戻る','ユートピアを開けませんでした。もう一度お試しください。','ユートピアへ旅立つ'],
+  'zh-Hans':['前往乌托邦','回到原来的世界','无法进入乌托邦，请重试。','启程去乌托邦'],
+  'zh-Hant':['前往烏托邦','回到原來的世界','無法進入烏托邦，請再試一次。','啟程去烏托邦']
 };
-for(const [l,[go,back,failed]] of Object.entries(paperText))
-  Object.assign(blockPuzzleMessages[l],{'paper.go':go,'paper.back':back,'paper.failed':failed});
+for(const [l,[go,back,failed,leave]] of Object.entries(paperText))
+  Object.assign(blockPuzzleMessages[l],{'paper.go':go,'paper.back':back,'paper.failed':failed,'paper.leave':leave});
 const gameText = createGameI18n({
   messages: blockPuzzleMessages,
   fallback: 'ko',
@@ -8425,6 +8440,9 @@ function syncBinMenu() {
   const btn = $('#downBtn');
   btn.hidden = !(binStage?.visitedBin() && G.frontier >= BIN_UNLOCK_LEVEL && !G.rescue && !BINW.entering && !BINW.exiting);
   btn.disabled = btn.hidden || !binStage.canEnterBin(true);
+  const way = $('#utopiaBtn'); // Utopia, the same way: shown once its corner has been found
+  way.hidden = !(PaperDoor.found && !G.rescue && !BINW?.entering && !BINW?.exiting);
+  way.disabled = way.hidden || !PaperDoor.ready();
 }
 function pauseGame() {
   if (G.paused || G.mode === 'title' || $('#clearDlg').classList.contains('open')) return; // the clear card already stops play; a pause card would open hidden under it
@@ -8452,6 +8470,10 @@ $('#downBtn').addEventListener('click', () => {
   resumeGame(); binStage.enterBin();
 });
 $('#upBtn').addEventListener('click', () => { if (G.rescue) { SND.ui(); exitBin(); } });
+$('#utopiaBtn').addEventListener('click', () => {
+  if (!G.paused || $('#utopiaBtn').hidden || !PaperDoor.found) return;
+  resumeGame(); PaperDoor.go();
+});
 $('#skipKiln').addEventListener('pointerdown', e => e.stopPropagation());
 $('#skipKiln').addEventListener('click', e => { e.stopPropagation(); if(G.rescue) skipKiln(); });
 $('#resumeBtn').addEventListener('click', () => { resumeGame(); SND.ui(); });
@@ -8790,19 +8812,31 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 const PaperDoor = (() => {
   const fold=$('#fold'), main=document.querySelector('main'), world=$('#otherWorld'), edge=$('#leafEdge');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const key='bp.utopia.fold', minimum=3;
+  const key='bp.utopia.fold', unlock=25, ask=$('#paperAsk');
   let found=false, liftAt=0, bigUntil=0, watching=null, gaze=null, tipTime=0;
   let inside=false, closing=false, film=null, wait=0, finger=null, stepId=0;
   try { found=localStorage.getItem(key)==='1'; } catch {}
-  const eligible=()=>G.level>=minimum && !G.rescue && !BINW?.entering && !BINW?.exiting &&
-     !G.paused && !G.cut && !G.restartQueued && !G.restartSweep && !G.hold && !G.dropping &&
+  // Utopia opens from level 25, and only to those who have been down in the bin.
+  // Anyone who has already found the corner keeps it, whatever their level.
+  let binSeen=false, binCheck=-1;
+  function binVisited(){
+    if(binSeen)return true;
+    if(G.time<binCheck)return false;
+    binCheck=G.time+1;
+    return binSeen=!!(binStage?.visitedBin?.()||readRecord('bp.bin.visited')||readRecord('bp.bin.cutKnown')||
+      readRecord('bp.bin.filmSeen')||readRecord('bp.tiles')?.list?.length);
+  }
+  const unlocked=()=>found||(Math.max(G.level,G.frontier||0)>=unlock&&binVisited());
+  const ready=()=>unlocked() && !G.rescue && !BINW?.entering && !BINW?.exiting &&
+     !G.cut && !G.restartQueued && !G.restartSweep && !G.hold && !G.dropping &&
      (G.mode==='play'||G.mode==='dispose') && !inside && !lost;
+  const eligible=()=>ready() && !G.paused;
   // A peek is not a visit. Until the player follows it, it is confined to
   // the moment the tray is full. The original deliberate drop still works.
   let inviting=false;
   function remember(){
     if(!found){found=true;try{localStorage.setItem(key,'1')}catch{}}
-    inviting=false;fold.classList.remove('invite');
+    inviting=false;fold.classList.remove('invite');ask.hidden=true;
   }
   function invite(){
     inviting=true;gaze=null;
@@ -8825,7 +8859,7 @@ const PaperDoor = (() => {
   }
   function reset() {
     liftAt=bigUntil=tipTime=0; watching=gaze=finger=null;
-    inviting=false;fold.hidden=true;fold.classList.remove('arrive','open','invite');
+    inviting=false;fold.hidden=true;fold.classList.remove('arrive','open','invite');ask.hidden=true;
   }
   function update(){
     if(inside)return;
@@ -8839,6 +8873,8 @@ const PaperDoor = (() => {
     }
     if(watching && (G.time>liftAt+2.8 || G.mode!=='dispose' || watching.discarded || !G.pieces.includes(watching))) watching=gaze=null;
     const visible=eligible() && G.time>=liftAt;
+    const asking=inviting && visible && !finger && G.time>=liftAt+.45;
+    if(ask.hidden===asking)ask.hidden=!asking;
     if(!visible){ if(!fold.hidden)fold.hidden=true; return; }
     if(fold.hidden){fold.hidden=false;hintPage();}
     if(liftAt && !tipTime){
@@ -8987,7 +9023,7 @@ const PaperDoor = (() => {
   }
   function enter(){
     if((!found&&!inviting)||!eligible()||fold.hidden)return;
-    ++stepId;finger=null;inside=true;G.paused=true;main.inert=true;
+    ++stepId;finger=null;inside=true;G.paused=true;main.inert=true;ask.hidden=true;
     if($('#hint').classList.contains('flash'))say();
     fold.classList.remove('arrive','invite');fold.classList.add('open','pulling');
     SND.paper();hush=setTimeout(()=>SND.suspend(),335);
@@ -9017,7 +9053,14 @@ const PaperDoor = (() => {
   fold.addEventListener('pointercancel',()=>{finger=null});
   fold.addEventListener('lostpointercapture',()=>{finger=null});
   fold.addEventListener('click',e=>{if(e.detail===0)enter()});
-  return {tryDrop,update,reset,notice,out,get inside(){return inside}};
+  ask.addEventListener('pointerdown',e=>e.stopPropagation());
+  ask.addEventListener('click',e=>{e.stopPropagation();enter()});
+  // From the pause menu: straight through the corner, once it has been found.
+  function go(){
+    if(!found||inside||!eligible())return;
+    fold.hidden=false;enter();
+  }
+  return {tryDrop,update,reset,notice,out,go,ready,get inside(){return inside},get found(){return found}};
 })();
 
 function boot(checkpoint) {
@@ -9064,7 +9107,7 @@ warmBoardOverlays();
 $('#startBtn').disabled = false;
 requestAnimationFrame(frame);
 // test hooks (harmless in production)
-window.__bp = { get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
+window.__bp = { get rescue() { return binStage; }, paperDoor: PaperDoor, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
   manual(v) { MANUAL = v; last = performance.now(); },
   advance(sec, fps = 60) { const n = Math.max(1, Math.round(sec * fps)); for (let i = 0; i < n; i++) if (!G.paused) tick(1 / fps); renderer.render(scene, camera); },
   render() { renderer.render(scene, camera); } };
