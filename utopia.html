@@ -15012,6 +15012,9 @@ const MOODS = {
   beam: { eyes: 'clear', brows: 'high', mouth: 'beam', blush: 1.35, pupil: 1.24, kira: 1, cute: 1 },
   // the faces on the pile hold still: the iris is painted in
   pile: { eyes: 'clear', bake: 1, brows: 'up', mouth: 'grin', blush: 1.2, cute: 1 },
+  under: {eyes:'droop',bake:1,brows:'worry',mouth:'wavyOpen',pale:.64,tears:1},
+  spent: {eyes:'clouded',brows:'worry',mouth:'slack',pale:1,tears:1},
+  reaching: {eyes:'half',bake:1,brows:'worry',mouth:'o',pale:1,tears:1},
   pileLaugh: { eyes: 'happy', brows: 'high', mouth: 'beam', blush: 1.35, cute: 1 },
   beamFlinch: { eyes: 'squeeze', brows: 'up', mouth: 'beam', blush: 1, kira: 1 },
 };
@@ -15069,6 +15072,11 @@ function drawFace(c, mood, blink, fv = 0) {
       c.fillStyle = '#ffffff'; c.strokeStyle = ink; c.lineWidth = 5;
       c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill(); c.stroke();
       if (eyes === 'droop' || eyes === 'half') { // heavy upper lid
+        if(M.bake){
+          c.fillStyle='#4c3c34';c.beginPath();c.ellipse(x,y+14,14,16,0,0,TAU);c.fill();
+          c.fillStyle='#170f0c';c.beginPath();c.arc(x,y+14,8,0,TAU);c.fill();
+          c.fillStyle='white';c.beginPath();c.arc(x-6,y+16,3.4,0,TAU);c.fill();
+        }
         const drop = eyes === 'half' ? 12 : 0, tilt = eyes === 'half' ? 2 : 7;
         c.save(); c.beginPath(); c.ellipse(x, y, rx + 2, ry + 2, 0, 0, TAU); c.clip();
         c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.moveTo(x - rx - 4, y - ry - 6); c.lineTo(x + rx + 4, y - ry - 6); c.lineTo(x + rx + 4, y - 2 + drop + s * tilt); c.lineTo(x - rx - 4, y - 2 + drop - s * tilt); c.closePath(); c.fill(); c.restore();
@@ -15903,7 +15911,7 @@ function resize() {
     }
     if (G.mode === 'title') setCam(G.camIntro);
     else if (G.mode === 'intro') { if (G.introCamStarted && G.camT < 1) G.camTo = G.camGame; else if (G.introCamStarted) setCam(G.camGame); else setCam(G.camIntro); }
-    else if (G.mode === 'stack') { const c = hCam(HEAP.job?.phase||'fly'); if (G.camT < 1) G.camTo = c; else setCam(c); }
+    else if (G.mode === 'stack') { const c = HEAP.job?.reach?hReachCamera(HEAP.job.reach):hCam(HEAP.job?.phase||'fly'); if (G.camT < 1) G.camTo = c; else setCam(c); }
     else if (G.mode === 'rebuild') { const c = RB.t < RB.C + .55 ? rbCam() : G.camGame; if (G.camT < 1) G.camTo = c; else setCam(c); }
     else if (G.mode === 'lift') { const tc = towerCam(TOWER.height + (G.lift && !G.lift.landed ? G.lift.d.h : 0)); if (G.camT < 1) G.camTo = tc; else setCam(tc); }
     else if (G.mode === 'rescue') {
@@ -23095,6 +23103,131 @@ const hSoil=new PHYS.Body({mass:0,shape:new PHYS.Plane(),material:MAT.dirt});hSo
 TOWER.height=0;TOWER.shadow.visible=false;
 const HEAP={phase:'stand',layers:[],levels:[],chunks:[],banks:[],keep:30,mid:18,oldStep:24,oldCap:192,fullLod:1,job:null,bounds:{x0:-3,x1:3,z0:-3,z1:3,top:0},store:'bp.utopia.heap'};
 const _hv=V3(),_hq=new THREE.Quaternion();
+// Keep collisions with the infinite floor and moving pieces unchanged. A scattered
+// layer has one enormous bounding sphere centred on the origin. Its box is tighter.
+const hBroad=hWorld.broadphase;
+hBroad.intersectionTest=function(a,b,outA,outB){
+  if((a.material===MAT.wreck||b.material===MAT.wreck)&&a!==hSoil&&b!==hSoil)
+    this.doBoundingBoxBroadphase(a,b,outA,outB);
+  else this.doBoundingSphereBroadphase(a,b,outA,outB);
+};
+
+// A positive count is still covered, a negative one has come out into the light.
+// Missing fields in an older v2 save mean an unhurt piece.
+const hWear=r=>Math.abs(r.b||0);
+function hStage(r){
+  const v=hWear(r);
+  return v>=7?4:v>=3?3:v>=2?2:v?1:0;
+}
+const hRecent=18;
+function hSupport(J){
+  let pick=null,score=-Infinity;
+  for(const L of HEAP.levels.slice(-hRecent)){
+    const a=L.frames[0].p,dx=Math.abs(a.x-J.drop.p.x),dz=Math.abs(a.z-J.drop.p.z);
+    if(dx>3||dz>3||a.y+.15<HEAP.bounds.top-6)continue;
+    const s=a.y-.13*Math.hypot(dx,dz);
+    if(s>score){score=s;pick=L}
+  }
+  if(!pick)return;
+  const ch=HEAP.chunks.find(ch=>ch.levels.includes(pick));
+  if(!ch)return;
+  return {pick,ch};
+}
+function hLoosen(J){
+  const support=J.plan?J.plan.support:hSupport(J);if(!support)return;
+  const {pick,ch}=support;
+  J.loose=pick;J.chunk=ch;
+  hWorld.removeBody(pick.body);
+  if(!J.instant)hHideLoose(pick);
+  hFreeLevel(J,pick.rec,pick.frames);
+}
+
+// Query the pile only once at rest. The bins contain oriented collision shapes,
+// not screen coordinates: a neighbour hiding a face from view isn't a load.
+function hSurvey(){
+  const bins=new Map(),faces=[],cell=(x,z)=>Math.floor(x/2)+Math.floor(z/2)*8192;
+  function add(shapes,f,owner){
+    const {x,y,z,w}=f.q,inv=f.q.clone().conjugate();
+    const xx=1-2*(y*y+z*z),xy=2*(x*y-z*w),xz=2*(x*z+y*w),
+      yx=2*(x*y+z*w),yy=1-2*(x*x+z*z),yz=2*(y*z-x*w),
+      zx=2*(x*z-y*w),zy=2*(y*z+x*w),zz=1-2*(x*x+y*y);
+    for(const s of shapes){
+      const c=V3(...s.c).applyQuaternion(f.q).add(f.p),[a,b,d]=s.h;
+      const u=Math.abs(xx)*a+Math.abs(xy)*b+Math.abs(xz)*d,
+        v=Math.abs(yx)*a+Math.abs(yy)*b+Math.abs(yz)*d,
+        t=Math.abs(zx)*a+Math.abs(zy)*b+Math.abs(zz)*d;
+      const ob={c,inv,h:s.h,owner,lo:c.y-v,hi:c.y+v};
+      for(let i=Math.floor((c.x-u)/2);i<=Math.floor((c.x+u)/2);i++)
+      for(let j=Math.floor((c.z-t)/2);j<=Math.floor((c.z+t)/2);j++){
+        const k=i+j*8192;let list=bins.get(k);if(!list)bins.set(k,list=[]);list.push(ob);
+      }
+    }
+  }
+  function addLevel(L){
+    const {rec,frames}=L,n=rec.n,cs=INSET/n;
+    add(hTrayShapes(n,rec.area),frames[0],null);
+    rec.recs.forEach((r,i)=>{
+      const f=frames[i+1],c=rvCrown(r),fr=c.f;
+      add(hPieceShapes(r,n),f,r);
+      const base=V3((r.px+r.w*.5-n*.5)*cs,BOARD.surf,(r.py+r.h*.5-n*.5)*cs).applyQuaternion(f.q).add(f.p);
+      const pt=V3(fr.cx,TOP+c.peak,fr.cz).multiplyScalar(cs).applyQuaternion(f.q).add(base);
+      faces.push({r,f,cs,base,pt,up:V3(0,1,0).applyQuaternion(f.q),right:V3(1,0,0).applyQuaternion(f.q),width:fr.w*cs});
+    });
+  }
+  const o=V3(),d=V3();
+  function hit(ob,p,dir,dist){
+    o.copy(p).sub(ob.c).applyQuaternion(ob.inv);d.copy(dir).applyQuaternion(ob.inv);
+    let lo=.035,hi=dist;
+    for(let i=0;i<3;i++){
+      const a=o.getComponent(i),v=d.getComponent(i),h=ob.h[i];
+      if(Math.abs(v)<1e-6){if(Math.abs(a)>h)return false;continue}
+      const m=(-h-a)/v,n=(h-a)/v;
+      lo=Math.max(lo,Math.min(m,n));hi=Math.min(hi,Math.max(m,n));if(lo>=hi)return false;
+    }
+    return true;
+  }
+  function covered(e,p){
+    const obs=bins.get(cell(p.x,p.z));
+    if(obs)for(const ob of obs){
+      if(ob.owner===e.r||ob.hi<p.y+.08||ob.lo>p.y+3.2)continue;
+      if(hit(ob,p,UP,3.2))return true;
+    }
+    return false;
+  }
+  function clear(e,dir){
+    let last=null;
+    for(let t=0;t<7;t+=.4){
+      const k=cell(e.pt.x+dir.x*t,e.pt.z+dir.z*t);if(k===last)continue;last=k;
+      const obs=bins.get(k);
+      if(obs)for(const ob of obs)if(ob.owner!==e.r&&ob.hi>e.pt.y+.03&&hit(ob,e.pt,dir,7))return false;
+    }
+    return true;
+  }
+  return {addLevel,faces,clear,covered};
+}
+function hBurial(J,levels){
+  const survey=J.plan?.survey||hSurvey();
+  for(const L of levels)survey.addLevel(L);
+  const {faces,clear,covered}=survey,edge=V3();
+  for(const e of faces){
+    const p=e.pt;
+    e.cover=+covered(e,p)+(+covered(e,edge.copy(p).addScaledVector(e.right,e.width*.38)))+
+      (+covered(e,edge.copy(p).addScaledVector(e.right,-e.width*.38)));
+  }
+  const open=[];
+  for(const e of faces){
+    const r=e.r,prev=r.b||0;
+    if(J.rec.recs.includes(r))continue; // this landing is still their celebration
+    if(e.cover>=2)r.b=Math.min(7,Math.abs(prev)+1);
+    else if(prev>0){
+      r.b=-prev;
+      if(prev>=2&&prev<7&&e.up.y>-.1)open.push(e);
+    }
+    if((r.b||0)!==prev)hRefreshFace(r);
+  }
+  if(!J.instant)hPickReach(J,open,clear);
+}
+
 function hRects(cells){
   const rem=new Set(cells.map(([x,y])=>rvKey(x,y))),out=[];
   for(const [x,y] of cells.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])){
@@ -23176,6 +23309,61 @@ function hStatic(parts,material=MAT.wreck){ // [{shapes, frame}] fixed in place 
   hWorld.addBody(body);return body;
 }
 /* looks: the same blocks, lighter to draw */
+// Eight still faces in one texture. Touch only six UVs when a buried face changes.
+// Do not run any actor, particle, or animation under the pile.
+const hSlices=new WeakMap(),hFaceRefs=new WeakMap(),hSkinRefs=new WeakMap();
+let hAtlas;
+function hFaceSheet(){
+  if(hAtlas)return hAtlas;
+  const map=canvasTex(1024,512,ctx=>{
+    const cell=makeCanvas(256,256),c=cell.getContext('2d');
+    for(let i=0;i<8;i++){
+      c.clearRect(0,0,256,256);
+      drawFace(c,['pile','pile','pileLaugh','strain','under','spent','dead','reaching'][i],false,i===1?1:0);
+      clearFaceBorder(c);
+      ctx.drawImage(cell,(i%4)*256,(i>>2)*256);
+    }
+  });
+  hAtlas=new THREE.MeshStandardMaterial({map,transparent:true,depthWrite:false,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  return hAtlas;
+}
+function hTile(r){
+  const s=hStage(r),fv=faceVar(r);
+  return s?2+s:fv&2?2:fv;
+}
+function hFaceUV(g,first,tile){
+  const uv=g.attributes.uv,cols=tile%4,row=1-(tile>>2);
+  for(let i=0;i<6;i++){
+    const u=(i===2||i>=4)?1:0,v=(i===0||i===2||i===5)?.875:.125;
+    uv.setXY(first+i,(cols+.015+u*.97)/4,(row+v)/2);
+  }
+  uv.needsUpdate=true;
+}
+function hTint(r,c){
+  const s=hStage(r);
+  if(s)c.lerp(hAsh,[0,.05,.19,.45,.78][s]).multiplyScalar([1,.96,.88,.78,.66][s]);
+  return c;
+}
+const hAsh=new THREE.Color(0x948d76);
+function hRefreshFace(r,tile=hTile(r)){
+  const f=hFaceRefs.get(r);
+  if(f&&f.tile!==tile){hFaceUV(f.g,f.first,tile);f.tile=tile}
+  const ref=hSkinRefs.get(r),stage=hStage(r);
+  if(ref&&ref.stage!==stage){
+    const attr=ref.g.attributes.color,p=attr.array,now=hTint(r,new THREE.Color(PALETTE[r.color]));
+    for(let i=ref.first*3;i<ref.end*3;i+=3){
+      p[i]*=now.r/ref.tint.r;p[i+1]*=now.g/ref.tint.g;p[i+2]*=now.b/ref.tint.b;
+    }
+    ref.stage=stage;ref.tint=now;attr.needsUpdate=true;
+  }
+}
+function hHideLoose(L){
+  // The resting geometry stays batched until the affected chunk is replaced.
+  for(const {g,first,end} of hSlices.get(L)||[]){
+    const p=g.attributes.position;p.array.fill(0,first*3,end*3);p.needsUpdate=true;
+  }
+}
+
 const hSlabMat=new THREE.MeshStandardMaterial({vertexColors:true,map:SKIN,roughness:.62});
 const hShapeCache=new Map();
 function hSlabGeo(rec,lod=0){
@@ -23191,7 +23379,7 @@ function hSlabGeo(rec,lod=0){
     base=rvRoughTop(g.index?g.toNonIndexed():g,rec);hShapeCache.set(key,base);
     if(hShapeCache.size>240){const k=hShapeCache.keys().next().value;hShapeCache.get(k).dispose();hShapeCache.delete(k)}
   }
-  const geo=base.clone(),col=new Float32Array(geo.attributes.position.count*3),c=new THREE.Color(PALETTE[rec.color]),side=c.clone().multiplyScalar(.86);
+  const geo=base.clone(),col=new Float32Array(geo.attributes.position.count*3),c=hTint(rec,new THREE.Color(PALETTE[rec.color])),side=c.clone().multiplyScalar(.86);
   for(const gr of base.groups){const cc=gr.materialIndex===0?c:side;for(let i=gr.start;i<gr.start+gr.count;i++){col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b}}
   geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.clearGroups();
   return geo;
@@ -23201,49 +23389,95 @@ function hFaceGeo(rec){
   const out=g.toNonIndexed();g.dispose();return out;
 }
 function hPieceMatrix(rec,n){const cs=INSET/n;return new THREE.Matrix4().compose(V3((rec.px+rec.w/2-n/2)*cs,BOARD.surf,(rec.py+rec.h/2-n/2)*cs),new THREE.Quaternion(),V3(cs,cs,cs))}
-function hTrayParts(n,area,lod=0){
-  const g=new THREE.Group();RV_LOD=lod;try{rvTray(g,n,new Set(area),false,false,true)}finally{RV_LOD=0}g.updateMatrixWorld(true);
-  const parts=[];
-  for(const o of g.children)if(o.isMesh){const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.applyMatrix4(o.matrix);o.geometry.dispose();parts.push({mat:o.material,geo})}
+// The same wood is used for the flight, the fall, and the resting batch.
+// Keep CPU templates only. Limit both memory and the number of recent boards.
+const hWoodCache=new Map();
+let hWoodBytes=0;
+function hWoodKey(n,area,lod){return (lod>1?'old':'near')+n+'|'+area.join(';')}
+function hRememberWood(key,g){
+  const parts=[];let bytes=0;
+  for(const o of g.children){
+    if(!o.isMesh||o.name==='tray-shadow')continue;
+    const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+    o.updateMatrix();geo.applyMatrix4(o.matrix);
+    for(const a of Object.values(geo.attributes))bytes+=a.array.byteLength;
+    parts.push({mat:o.material===rvInsetCache?.mat?rvCream:o.material,geo});
+  }
+  hWoodCache.set(key,{parts,bytes});hWoodBytes+=bytes;
+  while(hWoodCache.size>1&&(hWoodCache.size>16||hWoodBytes>12*1024*1024)){
+    const k=hWoodCache.keys().next().value;hWoodBytes-=hWoodCache.get(k).bytes;hWoodCache.delete(k);
+  }
   return parts;
 }
-function hMerge(list){ // [{geo, m}] → one geometry
-  let total=0;const color=list.some(e=>e.geo.attributes.color);
-  for(const e of list)total+=e.geo.attributes.position.count;
-  const P=new Float32Array(total*3),N=new Float32Array(total*3),U=new Float32Array(total*2),C=color?new Float32Array(total*3):null;
-  const v=V3(),nm=new THREE.Matrix3();let o=0;
-  for(const {geo,m} of list){
-    const p=geo.attributes.position,nn=geo.attributes.normal,uv=geo.attributes.uv,c=geo.attributes.color;
-    if(m)nm.getNormalMatrix(m);
-    for(let i=0;i<p.count;i++,o++){
-      v.fromBufferAttribute(p,i);if(m)v.applyMatrix4(m);P[o*3]=v.x;P[o*3+1]=v.y;P[o*3+2]=v.z;
-      v.fromBufferAttribute(nn,i);if(m)v.applyMatrix3(nm).normalize();N[o*3]=v.x;N[o*3+1]=v.y;N[o*3+2]=v.z;
-      if(uv){U[o*2]=uv.getX(i);U[o*2+1]=uv.getY(i)}
-      if(C){if(c){C[o*3]=c.getX(i);C[o*3+1]=c.getY(i);C[o*3+2]=c.getZ(i)}else C[o*3]=C[o*3+1]=C[o*3+2]=1}
-    }
+function hTrayParts(n,area,lod=0,borrow=false){
+  const key=hWoodKey(n,area,lod),entry=hWoodCache.get(key);
+  let parts;
+  if(entry){
+    hWoodCache.delete(key);hWoodCache.set(key,entry);parts=entry.parts;
+  }else{
+    const g=new THREE.Group();RV_LOD=lod>1?2:1;
+    try{rvTray(g,n,new Set(area),false,false,true)}finally{RV_LOD=0}
+    parts=hRememberWood(key,g);disposeGroup(g);
   }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));
+  return borrow?parts:parts.map(({mat,geo})=>({mat,geo:geo.clone()}));
+}
+// All pile transforms are rigid, with only the pieces scaled uniformly.
+function hMerge(list){
+  let size=0;for(const e of list)size+=e.geo.attributes.position.count;
+  const P=new Float32Array(size*3),N=new Float32Array(size*3),U=new Float32Array(size*2),
+    C=list.some(e=>e.geo.attributes.color)?new Float32Array(size*3):null;
+  let start=0;
+  for(const {geo,m} of list){
+    const attr=geo.attributes,p=attr.position.array,n=attr.normal.array,off=start*3;
+    if(attr.uv)U.set(attr.uv.array,start*2);
+    if(C){if(attr.color)C.set(attr.color.array,off);else C.fill(1,off,off+p.length)}
+    if(!m){P.set(p,off);N.set(n,off)}
+    else{
+      const v=m.elements,k=1/Math.hypot(v[0],v[1],v[2]);
+      for(let i=0;i<p.length;i+=3){
+        const j=off+i,x=p[i],y=p[i+1],z=p[i+2],a=n[i],b=n[i+1],c=n[i+2];
+        P[j]=v[0]*x+v[4]*y+v[8]*z+v[12];P[j+1]=v[1]*x+v[5]*y+v[9]*z+v[13];P[j+2]=v[2]*x+v[6]*y+v[10]*z+v[14];
+        N[j]=(v[0]*a+v[4]*b+v[8]*c)*k;N[j+1]=(v[1]*a+v[5]*b+v[9]*c)*k;N[j+2]=(v[2]*a+v[6]*b+v[10]*c)*k;
+      }
+    }
+    start+=attr.position.count;
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));
   if(C)g.setAttribute('color',new THREE.BufferAttribute(C,3));
-  g.computeBoundingSphere();return g;
+  g.computeBoundingBox();g.boundingSphere=g.boundingBox.getBoundingSphere(new THREE.Sphere());return g;
 }
 const hFrameM=(f,out=new THREE.Matrix4())=>out.compose(f.p,f.q,V3(1,1,1));
 // everything one board leaves on the pile, as geometry in pile space, sorted by material
 function hLevelParts(L,bins,lod=0){
-  const n=L.rec.n,add=(mat,geo,m)=>{if(!bins.has(mat))bins.set(mat,[]);bins.get(mat).push({geo,m})};
+  hSlices.set(L,[]);
+  const n=L.rec.n,add=(mat,geo,m,r)=>{if(!bins.has(mat))bins.set(mat,[]);bins.get(mat).push({geo,m,L,r})};
   const tm=hFrameM(L.frames[0]);
-  for(const {mat,geo} of hTrayParts(n,L.rec.area,lod))add(mat,geo,tm);
-  L.rec.recs.forEach((rec,i)=>{
-    const m=hFrameM(L.frames[L.frames.length>1?i+1:0]).multiply(hPieceMatrix(rec,n));
-    add(hSlabMat,hSlabGeo(rec),m);add('face'+faceVar(rec),hFaceGeo(rec),m);
+  for(const {mat,geo} of hTrayParts(n,L.rec.area,lod,true))add(mat,geo,tm);
+  L.rec.recs.forEach((r,i)=>{
+    const m=hFrameM(L.frames[L.frames.length>1?i+1:0]).multiply(hPieceMatrix(r,n));
+    add(hSlabMat,hSlabGeo(r,lod),m,r);add(hFaceSheet(),hFaceGeo(r),m,r);
   });
 }
 function hBuildGroup(levels,shadows,lod=0){
+  const job=hGroupParts(levels,shadows,lod);let row;
+  do{row=job.next()}while(!row.done);
+  return row.value;
+}
+function* hGroupParts(levels,shadows,lod=0){
   const bins=new Map(),g=new THREE.Group();
-  for(const L of levels)hLevelParts(L,bins,lod);
+  for(const L of levels){hLevelParts(L,bins,lod);yield}
   for(const [mat,list] of bins){
-    const geo=hMerge(list);for(const e of list)e.geo.dispose();
-    // the faces on the pile: some staring, some laughing
-    const fv=typeof mat==='string'?+mat.slice(4):-1,m=new THREE.Mesh(geo,fv>=0?faceMat(fv&2?'pileLaugh':'pile',false,fv):mat);if(fv>=0)m.renderOrder=2;g.add(m);
+    const geo=hMerge(list);let first=0;
+    for(const e of list){
+      const end=first+e.geo.attributes.position.count,r=e.r;
+      hSlices.get(e.L).push({g:geo,first,end});
+      if(mat===hAtlas&&r){
+        const tile=hTile(r);hFaceRefs.set(r,{g:geo,first,tile});hFaceUV(geo,first,tile);
+      }else if(mat===hSlabMat&&r)hSkinRefs.set(r,{g:geo,first,end,stage:hStage(r),tint:hTint(r,new THREE.Color(PALETTE[r.color]))});
+      first=end;if(r)e.geo.dispose();
+    }
+    const m=new THREE.Mesh(geo,mat);if(mat===hAtlas)m.renderOrder=2;g.add(m);yield;
   }
   if(shadows){const sm=hBlobMesh(levels);if(sm)g.add(sm)}
   return g;
@@ -23383,8 +23617,9 @@ function hObBoard(B,L){
   rec.recs.forEach((r,i)=>{
     const M=hFrameM(L.frames[L.frames.length>1?i+1:0]).multiply(hPieceMatrix(r,n)),NM=new THREE.Matrix3().getNormalMatrix(M);
     hObBlock(B,r,M,NM);
-    const fr=faceRect(r),fv=faceVar(r);
-    hObQuad(B,faceMat(fv&2?'pileLaugh':'pile',false,fv),M,NM,fr.cx,TOP+rvCrown(r).peak+.006,fr.cz,fr.w,fr.w*.75,[0,.125,1,.75]).face=true;
+    const fr=faceRect(r),tile=hTile(r);
+    hObQuad(B,hFaceSheet(),M,NM,fr.cx,TOP+rvCrown(r).peak+.006,fr.cz,fr.w,fr.w*.75,[(tile%4+.015)/4,(1-(tile>>2)+.125)/2,.97/4,.75/2]).face=true;
+    hSlices.delete(L);hFaceRefs.delete(r);hSkinRefs.delete(r);
   });
 }
 // A board's tray: the floor in a few slabs, each run of rail in one piece with its corner posts, a nail head on every
@@ -23437,7 +23672,7 @@ function hObBlock(B,rec,M,NM){
   if(!THREE.ShapeUtils.isClockWise(contour))contour.reverse();
   for(const h of holes)if(THREE.ShapeUtils.isClockWise(h))h.reverse();
   const sx=(rec.w-.14+2*SLAB.bevel)/(rec.w-.14),sz=(rec.h-.14+2*SLAB.bevel)/(rec.h-.14),y0=SLAB.y-SLAB.bevel,y1=TOP+rvCrown(rec).peak;
-  const top=new THREE.Color(PALETTE[rec.color]),side=top.clone().multiplyScalar(.86),e=hObBin(B,hSlabMat);
+  const top=hTint(rec,new THREE.Color(PALETTE[rec.color])),side=top.clone().multiplyScalar(.86),e=hObBin(B,hSlabMat);
   // the top
   const faces=THREE.ShapeUtils.triangulateShape(contour,holes),all=contour.concat(...holes),base=e.p.length/3;
   for(const p of all)hObVert(e,M,NM,p.x*sx,y1,-p.y*sz,0,1,0,p.x,p.y,top);
@@ -23547,7 +23782,7 @@ function hCam(kind){
     corners(p.x-2.55,p.x+2.55,p.z-2.55,p.z+2.55,p.y,p.y+J.rise);
   }
   const aspect=Math.max(.3,camera.aspect||.5),portrait=aspect<1.1;
-  const elev=J?.broken?20:12;
+  const elev=J?.broken?36:16;
   return hFit(pts,elev*Math.PI/180,-1.18,portrait?39:32,aspect,.062);
 }
 function hFollow(dt,kind){
@@ -23579,7 +23814,7 @@ function hLaunch(){
   }
   hUpdateBounds();
   const J={kind:'land',phase:'fly',t:0,fly,tray,pieces,rec,stand:HEAP.phase==='stand',bodies:[]};
-  J.drop=hDropFrame(J);J.dur=clamp(1.3+J.drop.p.y*.05,1.3,2);const dur=J.dur;HEAP.job=J;
+  J.drop=hDropFrame(J);J.plan=hPrepare(J);J.dur=clamp(1.3+J.drop.p.y*.05,1.3,2);const dur=J.dur;HEAP.job=J;
   G.mode='stack';G.modeT=0;controls();say('');
   camMove(hCam('fly'),.55+dur,smoother);SND.whoosh();
 }
@@ -23598,6 +23833,39 @@ function hOnHit(e){
     J.lastDust=J.t;dirtPuff(pt.add(V3(0,0,TOWER.Z)),3,.7);
   }
 }
+function hMovingMesh(J,rec,k){
+  const n=rec.n,g=new THREE.Group();
+  if(k===0){
+    for(const {mat,geo} of hTrayParts(n,rec.area))g.add(new THREE.Mesh(geo,mat));
+  }else{
+    const r=rec.recs[k-1],m=hPieceMatrix(r,n);
+    const slab=new THREE.Mesh(hSlabGeo(r),hSlabMat),face=new THREE.Mesh(hFaceGeo(r),hFaceSheet());
+    hFaceUV(face.geometry,0,rec===J.rec?2:hTile(r));
+    for(const o of [slab,face]){o.matrixAutoUpdate=false;o.matrix.copy(m);g.add(o)}
+    face.renderOrder=2;
+  }
+  return g;
+}
+// Build the moving copies out of view, a few at a time during the flight.
+// Only the untouched, resting part of the pile can be indexed in advance.
+function hPrepare(J){
+  const support=hSupport(J),survey=hSurvey(),meshes=new Map(),queue=[];
+  for(const L of HEAP.levels.slice(-hRecent)){
+    if(L!==support?.pick)queue.push(()=>survey.addLevel(L));
+  }
+  const rows=HEAP.layers.map(l=>l.rec);rows.unshift(J.rec);
+  if(support)rows.push(support.pick.rec);
+  for(const rec of rows)for(let k=0;k<=rec.recs.length;k++)
+    queue.push(()=>meshes.set(k?rec.recs[k-1]:rec,hMovingMesh(J,rec,k)));
+  return {support,survey,meshes,queue};
+}
+function hWarm(J,finish=false){
+  const queue=J.plan.queue,t0=performance.now();
+  while(queue.length){
+    queue.shift()();
+    if(!finish&&performance.now()-t0>2.3)break;
+  }
+}
 function hFreeLevel(J,rec,frames){
   const li=J.batch.length,n=rec.n,row={rec,items:[]};J.batch.push(row);
   function add(k,shapes,mass){
@@ -23605,15 +23873,7 @@ function hFreeLevel(J,rec,frames){
     hWorld.addBody(b);b.addEventListener('collide',hOnHit);
     const item={li,k,body:b,f:hFrame(),start:b.position.clone(),obj:null};
     if(!J.instant){
-      const g=item.obj=new THREE.Group();
-      if(k===0){
-        for(const {mat,geo} of hTrayParts(n,rec.area))g.add(new THREE.Mesh(geo,mat));
-      }else{
-        const r=rec.recs[k-1],m=hPieceMatrix(r,n);
-        const slab=new THREE.Mesh(hSlabGeo(r),hSlabMat),face=new THREE.Mesh(hFaceGeo(r),faceMat('cheer',false,faceVar(r)));
-        for(const o of [slab,face]){o.matrixAutoUpdate=false;o.matrix.copy(m);g.add(o)}
-        face.renderOrder=2;
-      }
+      const g=item.obj=J.plan?.meshes.get(k?rec.recs[k-1]:rec)||hMovingMesh(J,rec,k);
       TOWER.root.add(g);
     }
     J.bodies.push(item);row.items.push(item);return b;
@@ -23629,7 +23889,10 @@ function hSync(J){
   }
 }
 function hDropBodies(J){
+  if(J.instant)J.plan=null;
+  else hWarm(J,true);
   J.batch=[];J.archived=HEAP.levels.length>0;
+  hLoosen(J);
   // Wake the stack in exactly its last pose; no part shares a hinge or a body.
   for(const L of HEAP.layers){hWorld.removeBody(L.body);hDisposeGroup(L.group)}
   for(const L of HEAP.layers)hFreeLevel(J,L.rec,L.frames);
@@ -23637,6 +23900,7 @@ function hDropBodies(J){
   J.newTray=hFreeLevel(J,J.rec,[J.drop]).tray;
   for(const p of J.pieces){p.state='towerDone';disposeModel(p)}
   disposeGroup(J.tray);J.tray.parent?.remove(J.tray);J.fly.parent?.remove(J.fly);
+  if(J.plan)J.plan.meshes.clear();
   J.pieces=[];J.phase='drop';J.t=0;J.clock=0;J.quiet=0;
   hSync(J);
 }
@@ -23657,29 +23921,56 @@ function hWatch(J){
     }
   }
 }
-function hKeep(J){
+// Keep the last moving frame on screen until all replacement batches are ready.
+function* hCollect(J){
   for(const e of J.bodies){
     e.body.removeEventListener('collide',hOnHit);hWorld.removeBody(e.body);
-    if(e.obj)hDisposeGroup(e.obj);
   }
   const levels=J.batch.map(({rec,items})=>({rec,frames:items.map(e=>hFrameOf(e.body))}));
+  const changed=new Set();
+  if(J.loose){
+    const row=levels.shift(),L=J.loose;
+    Object.assign(L,hFallenLevel(row.rec,row.frames));L.aabb=L.runEdges=null;changed.add(J.chunk);
+  }
+  yield;
+  hBurial(J,J.plan?(J.loose?[J.loose,...levels]:levels):HEAP.levels.slice(-hRecent).concat(levels));
+  yield;
   const fallen=levels.some(({frames},i)=>{
     if(!i&&!J.archived)return false;
     const f=frames[0],norm=1-2*(f.q.x*f.q.x+f.q.z*f.q.z);
     return f.p.y<.6||norm<.24||(norm<.65&&f.p.y<2.25);
   });
   if(fallen)HEAP.phase='fallen';
-  const changed=new Set();
+  const pending=[];
   for(const {rec,frames} of levels){
+    const L=hFallenLevel(rec,frames);
     if(fallen){
-      const L=hFallenLevel(rec,frames);HEAP.levels.push(L);hAddWreck(L,true);
-      changed.add(HEAP.chunks.at(-1));
-    }else HEAP.layers.push(hStandLayer(rec,frames));
+      HEAP.levels.push(L);hAddWreck(L,true);changed.add(HEAP.chunks.at(-1));
+    }else{
+      L.stand=true;HEAP.layers.push(L);
+      pending.push([L,yield* hGroupParts([L],true)]);
+    }
+    yield;
   }
-  for(const ch of changed)hBuildChunk(ch);
+  for(const ch of changed){
+    const g=yield* hGroupParts(ch.levels,true,ch.lod);hBoxOf(g);pending.push([ch,g]);
+  }
+  for(const e of J.bodies)if(e.obj)hDisposeGroup(e.obj);
+  for(const [holder,g] of pending){hDisposeGroup(holder.group);holder.group=g;TOWER.root.add(g)}
   if(changed.size)hAgeChunks();
+  J.plan=null;
   J.bodies=[];J.batch=[];hUpdateBounds();
   J.phase='settle';J.t=0;
+  if(!J.instant)hReachStart(J);
+}
+function hKeep(J){
+  if(!J.collect){J.phase='pack';J.collect=hCollect(J)}
+  const begin=performance.now();
+  do{
+    if(J.collect.next().done){
+      J.collect=null;hSave();return;
+    }
+  }while(J.instant||performance.now()-begin<3);
 }
 const H_DT=1/75;
 function hMotion(J,dt){
@@ -23702,11 +23993,12 @@ function hMotion(J,dt){
   }
   hSync(J);
   if(!J.instant)hFollow(dt,'drop');
-  if(J.quiet>.42||J.t>12){hKeep(J);hSave()}
+  if(J.quiet>.42||J.t>12)hKeep(J);
 }
 HEAP.tick=function(dt){
   const J=HEAP.job;if(!J)return;J.t+=dt;
   if(J.phase==='fly'){
+    if(!J.instant)hWarm(J);
     const t=J.t,f=J.drop,dest=V3(f.p.x,f.p.y,f.p.z+TOWER.Z);
     if(t<.5)J.fly.position.set(0,easeOut(t/.5)*.8,0);
     else{
@@ -23717,9 +24009,87 @@ HEAP.tick=function(dt){
     return;
   }
   if(J.phase==='drop'){hMotion(J,dt);return}
-  if(J.phase==='settle'&&J.t>(J.broken?1.1:.88))hDone();
+  if(J.phase==='pack'){hKeep(J);return}
+  if(J.phase==='settle'){
+    if(J.reach)hReachTick(J);
+    if(J.t>(J.reach?2.62:J.broken?1.1:.88))hDone();
+  }
 };
+// No cutaway. When the debris opens, let the view drift up along the slope
+// and give just one of the uncovered blocks a last, faltering pick-me gesture.
+function hPickReach(J,open,clear){
+  let best=-Infinity;
+  for(const e of open){
+    if(!J.broken && !J.crashed && !J.loose)continue;
+    const q=e.f.q;
+    for(const a of [-.86,-.38,0,-1.24]){
+      for(const el of [.85,1.12,1.36]){
+        const dir=V3(Math.sin(a)*Math.cos(el),Math.sin(el),Math.cos(a)*Math.cos(el));
+        const facing=e.up.dot(dir);
+        if(facing<.53||!clear(e,dir))continue;
+        const score=facing*2+e.width+.08*hWear(e.r)-.48*e.cover-.28*Math.abs(a+.65)-.25*el;
+        if(score<=best)continue;
+        const fr=rvCrown(e.r).f;
+        let anchor=null;
+        for(const s of [-1,1]){
+          const x=clamp(fr.cx+s*(fr.w*.5+.02),-e.r.w/2+.12,e.r.w/2-.12),z=fr.cz+fr.w*.09;
+          const local=V3(x,TOP+rvCrown(e.r).height(x,z)-.012,z);
+          const root=local.clone().multiplyScalar(e.cs).applyQuaternion(q).add(e.base);
+          if(!clear({...e,pt:root},dir)||!clear({...e,pt:root},e.up))continue;
+          const space=s*dir.dot(e.right);
+          if(!anchor||space>anchor.space)anchor={s,root,space};
+        }
+        if(!anchor)continue;
+        best=score;J.reach={e,dir,anchor};
+      }
+    }
+  }
+}
+function hReachCamera(R){
+  const {e,dir}=R,aspect=camera.aspect,portrait=aspect<1.1,fov=portrait?39:32;
+  const target=e.pt.clone();target.z+=TOWER.Z;
+  // Include the still smiling neighbours; leave the victim just off centre.
+  const right=V3().crossVectors(UP,dir).normalize(),vertical=V3().crossVectors(dir,right);
+  const width=clamp(e.width*6.6,5.5,8.8),height=width/Math.min(1,aspect);
+  target.addScaledVector(right,(e.pt.x>0?-1:1)*width*.135).addScaledVector(vertical,-height*.09);
+  return {target,pos:target.clone().addScaledVector(dir,height/(2*Math.tan(fov*Math.PI/360))),fov};
+}
+let hHand=null;
+function hReachStart(J){
+  const R=J.reach;if(!R)return;
+  if(!hHand){
+    const pivot=new THREE.Group(),mat=new THREE.MeshStandardMaterial({roughness:.42});
+    const arm=new THREE.Mesh(LIMB_GEO,mat),palm=new THREE.Mesh(BALL_GEO,mat);
+    arm.scale.set(.09,.56,.09);palm.scale.setScalar(.15);palm.position.y=.56;
+    pivot.add(arm,palm);TOWER.root.add(pivot);hHand={pivot,mat};
+  }
+  const {e,anchor}=R;
+  hHand.pivot.position.copy(anchor.root);hHand.pivot.visible=false;
+  hTint(e.r,hHand.mat.color.set(PALETTE[e.r.color])).multiplyScalar(.94);
+  camMove(hReachCamera(R),1.28,smoother);
+}
+function hReachTick(J){
+  const {e,anchor}=J.reach,t=J.t-.9;
+  if(t<0)return;
+  const a=smooth(t/.55)*(1-smooth((t-1.05)/.56));
+  const dip=1-.19*Math.exp(-(((t-.73)/.11)**2));
+  const p=hHand.pivot,cs=e.cs;
+  p.visible=a>.015;
+  hRefreshFace(e.r,t>.1&&t<1.2?7:hTile(e.r));
+  if(!p.visible)return;
+  p.quaternion.copy(e.f.q);
+  p.rotateX(-.91+.20*a+.035*Math.sin(t*23));
+  p.rotateZ(-anchor.s*(1.08-.61*a+.38*Math.sin(t*7.1)*a+.04*Math.sin(t*37)));
+  p.scale.set(cs*Math.sqrt(a),cs*a*dip*1.19,cs*Math.sqrt(a));
+}
+function hReachEnd(J){
+  if(!J?.reach)return;
+  if(hHand)hHand.pivot.visible=false;
+  hRefreshFace(J.reach.e.r);
+}
+
 function hDone(){
+  hReachEnd(HEAP.job);
   HEAP.job=null;hSave();
   const L=G.replay?G.frontier:G.level+1;G.replay=false;G.picture=null;
   setupLevel(L);startIntro('tower');
@@ -23729,7 +24099,8 @@ function hSettleNow(){
   J.instant=true;
   if(J.phase==='fly')hDropBodies(J);
   while(J.phase==='drop'){J.t+=1/30;hMotion(J,1/30)}
-  HEAP.job=null;hSave();
+  if(J.phase==='pack')hKeep(J);
+  hReachEnd(J);HEAP.job=null;hSave();
 }
 // a board that was finished but never put on the pile (the page was closed on the clear card)
 function hLandPending(rec){
@@ -23835,7 +24206,9 @@ buildScrap();
 function scrapAdd(){SCRAP.n++;try{localStorage.setItem(SCRAP.store,String(SCRAP.n))}catch(e){}buildScrap()}
 function dirtPuff(pos,n=4,sz=.8){for(let i=0;i<n;i++)spawn('dust',pos.clone().add(V3(rand(-.3,.3),.1,rand(-.3,.3))),V3(rand(-1.1,1.1),rand(.5,1.4),rand(-1.1,1.1)),rand(.7,1.2),sz*rand(.7,1.3),{color:0xd8b88e,g:1.2,grow:.9,op:.85})}
 function hBoardDone(){ // the board is full: the level is won, and the board will go on the pile
-  const rec=hRec();
+  const rec=hRec(),woodKey=hWoodKey(rec.n,rec.area,0);
+  if(!hWoodCache.has(woodKey))hRememberWood(woodKey,BOARD.group);
+  hFaceSheet();
   if(!G.replay)G.frontier=Math.max(G.frontier,G.level+1);
   G.picture={rec,saved:hSave(rec)};
   G.mode='cleared';G.modeT=0;controls();say('');
