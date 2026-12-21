@@ -249,26 +249,101 @@ h1 .all{box-shadow:0 1.5px 0 #13773f}
 @media(max-width:390px){header.long-level .logo{display:none}}
 @media(max-width:355px){header.long-level .brand h1 span:first-child{display:none}}
 header.long-level #levelLabel{white-space:nowrap}
+@supports not (inset: 0) {
+  body, main, #scene, #fade, .dialog {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+}
+/* The same controls remain in place. The badge says where you are and
+   the warm-coloured button names the board that is still waiting. */
+#pauseDlg{background:var(--worldVeil)}
+#pauseDlg .card{padding:0 20px 18px;background:var(--worldPaper);color:var(--worldInk);
+ border-color:var(--worldEdge);box-shadow:0 3px var(--worldEdge),0 17px 46px #3125113d}
+.worldCap{position:relative;isolation:isolate;margin:0 -20px 14px;padding:19px 8px 15px;
+ background:linear-gradient(var(--worldTint),var(--worldPaper));overflow:hidden}
+.worldArt{position:absolute;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#pauseDlg .worldCap h2{margin:9px 0 0;line-height:1.18;font-size:26px}
+.worldLabel{display:inline-flex;justify-content:center;align-items:center;gap:6px;max-width:100%;
+ background:#fffffff2;border:1.5px solid var(--worldLine);box-shadow:0 2px var(--worldLine);
+ color:var(--worldInk);padding:4px 12px 4px 9px;border-radius:30px;font-size:15px;line-height:1.25;font-weight:850;letter-spacing:-.025em}
+.worldLabel svg,.worldBack svg{flex:none;width:24px;height:24px}
+#pauseDlg #resumeBtn{background:linear-gradient(var(--worldLight),var(--worldAction));box-shadow:0 4px var(--worldShadow);text-shadow:0 1px 2px #0002}
+#pauseDlg #resumeBtn::before{content:"";display:inline-block;border-left:11px solid currentColor;
+ border-top:7px solid transparent;border-bottom:7px solid transparent;margin:0 8px -1px 0}
+#pauseDlg .secondary{color:var(--worldInk);border-color:var(--worldLine)!important;box-shadow:0 3px var(--worldLine)}
+#pauseDlg .worldBack:not([hidden]){display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;min-height:52px;
+ padding:9px 5px;background:#fff4df;color:#7c451d;border-color:#ebca97!important;box-shadow:0 3px #e2b988;
+ font-size:16px;letter-spacing:-.035em;line-height:1.24}
+#pauseDlg .worldBack small{background:white;white-space:nowrap;font-size:12px;letter-spacing:0;padding:3px 6px;border:1px solid #eac899;border-radius:8px}
+#pauseDlg .worldBack span{overflow-wrap:anywhere}
+#pauseDlg #resumeBtn:active,#pauseDlg .secondary:active{transform:translateY(2px);box-shadow:0 1px var(--worldEdge)}
+#pauseDlg .language-setting,#pauseDlg .effects-setting{color:var(--worldMuted)}
+#pauseDlg select{background:var(--worldPaper);border-color:var(--worldLine)}
+#pauseDlg .credit{color:var(--worldMuted)!important;font-weight:500!important}
+#worldArrival{position:absolute;top:10px;left:50%;transform:translateX(-50%);pointer-events:none;
+ z-index:4;width:max-content;max-width:95%;visibility:hidden;opacity:0}
+#worldArrival.shown{animation:worldIn 1.9s ease both}
+@keyframes worldIn{
+ 0%,100%{opacity:0;visibility:hidden;transform:translate(-50%,-11px)}
+ 15%,77%{opacity:1;visibility:visible;transform:translate(-50%,0)}
+}
+@media(prefers-reduced-motion:reduce){
+ #worldArrival.shown{animation:none;visibility:visible;opacity:1}
+ #pauseDlg .card{animation:none}
+}
+@media(max-width:375px){
+ #pauseDlg .worldBack:not([hidden]){gap:5px;font-size:14px}
+ #pauseDlg .worldBack svg{width:19px;height:19px}
+ #pauseDlg .worldBack small{font-size:11px;padding-inline:4px}
+ #pauseDlg .worldLabel{font-size:14px}
+}
+@media(max-width:350px){#pauseDlg .worldBack:not([hidden]){font-size:13px}}
+@media(max-height:620px){
+ #pauseDlg .worldCap{padding:8px;margin-bottom:9px}
+ #pauseDlg .worldCap h2{font-size:21px;margin-top:5px}
+ #pauseDlg button:not([hidden]){padding-block:9px;min-height:41px}
+ #pauseDlg .secondary,#pauseDlg .language-setting,#pauseDlg .effects-setting{margin-top:8px}
+ #pauseDlg .credit{margin-top:9px!important}
+}
+@media(max-height:435px) and (min-width:520px){
+ #pauseDlg .card{width:min(550px,95vw);padding-bottom:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;align-items:center}
+ #pauseDlg .worldCap,#pauseDlg .credit{grid-column:1/-1}
+ #pauseDlg .worldCap{display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 4px;margin-bottom:1px}
+ #pauseDlg .worldCap h2{font-size:20px;margin:0}
+ #pauseDlg .worldLabel{font-size:14px}
+ #pauseDlg .secondary,#pauseDlg .language-setting,#pauseDlg .effects-setting,#pauseDlg .credit{margin-top:0!important}
+ #pauseDlg .card button{font-size:14px;padding:7px 3px}
+ #pauseDlg .card .worldBack:not([hidden]){font-size:14px;min-height:41px;padding:6px;gap:5px;grid-column:1/-1}
+ #pauseDlg .effects-options canvas{width:23px;height:23px}
+ #pauseDlg .effects-options span{min-height:32px;font-size:12px;gap:2px}
+ #pauseDlg .effects-setting legend{font-size:12px;padding-bottom:3px}
+ #pauseDlg .language-setting{grid-column:1/-1}
+ #pauseDlg .effects-setting+.language-setting{grid-column:auto}
+}
+body{--worldPaper:#f6fcff;--worldEdge:#a3cce2;--worldLine:#b7dbe8;--worldInk:#154a61;--worldMuted:#386379;--worldTint:#d9f4ff;--worldVeil:#24516c4a;
+ --worldLight:#2caaa7;--worldAction:#03877a;--worldShadow:#12655e}
+.worldCap{background:linear-gradient(#9eddf7,#eafaff 77%,#eff9f7)}
+@media(max-height:435px) and (min-width:520px){
+ #pauseDlg #replayBtn:not([hidden])~.worldBack:not([hidden]){grid-column:auto}
+}
+body header{background:linear-gradient(var(--worldPaper),var(--worldTint));border-color:var(--worldLine);color:var(--worldInk)}
+body #levelLabel{color:var(--worldInk);border-color:var(--worldLine);box-shadow:0 2px var(--worldLine)}
+body nav button{color:var(--worldInk);border-color:var(--worldLine);box-shadow:0 2px var(--worldLine)}
+body footer{background:var(--worldPaper);border-color:var(--worldLine)}
+body #hint{color:var(--worldMuted)}
+@media(max-width:360px){body .brand .logo{display:none}}
 </style>
 </head>
 <body>
+<svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden"><defs>
+<g id="markHome"><path d="M10 12h26v13h18v29H10z" fill="#ff7a5c" stroke="#b5432c" stroke-width="3.4" stroke-linejoin="round"/><path d="M10 12h26v13h18" fill="none" stroke="#ffb59e" stroke-width="2.4" transform="translate(3 3) scale(.92)"/><circle cx="24" cy="38" r="5.4" fill="#fff"/><circle cx="39" cy="38" r="5.4" fill="#fff"/><circle cx="24.6" cy="39.2" r="2.8" fill="#2a211b"/><circle cx="39.6" cy="39.2" r="2.8" fill="#2a211b"/><path d="M26 46q6 5 12 0" stroke="#2a211b" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
+<g id="markSky"><circle cx="33" cy="26" r="17" fill="#ffd956" stroke="#cb8326" stroke-width="3"/><path d="M33 2V6M10 26H6M60 26H56M14 8l4 5M51 8l-4 5" stroke="#e09b35" stroke-width="4" stroke-linecap="round"/><path d="M14 54a10 10 0 0 1 0-20 15 15 0 0 1 28-2 12 12 0 1 1 5 22Z" fill="white" stroke="#497ea0" stroke-width="3.2"/><path d="M24 40v3m12-3v3m-9 3q3 4 6 0" stroke="#45697e" stroke-width="3.2" stroke-linecap="round" fill="none"/></g>
+</defs></svg>
 <main>
 <header>
   <div class="brand">
-    <svg class="logo block-logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h26v13h18v29H10z" fill="#ff4cc2" stroke="#a5207c" stroke-width="3.4" stroke-linejoin="round"/><path d="M13.6 15.6h19v13h18" fill="none" stroke="#ffa3e2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><path d="M17.6 29.2q5.2 -3.6 10.4 0" stroke="#2a1d15" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M32.4 29.2q5.2 -3.6 10.4 0" stroke="#2a1d15" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="23.6" cy="37.6" rx="5.7" ry="6.4" fill="#fff" stroke="#2a1d15" stroke-width="2"/><circle cx="24.01" cy="38.62" r="3.45" fill="#5b3420"/><circle cx="24.01" cy="38.62" r="1.79" fill="#120a06"/><circle cx="22.50" cy="36.83" r="1.31" fill="#fff"/><circle cx="25.50" cy="40.29" r="0.59" fill="#fff"/><ellipse cx="38.4" cy="37.6" rx="5.7" ry="6.4" fill="#fff" stroke="#2a1d15" stroke-width="2"/><circle cx="38.81" cy="38.62" r="3.45" fill="#5b3420"/><circle cx="38.81" cy="38.62" r="1.79" fill="#120a06"/><circle cx="37.30" cy="36.83" r="1.31" fill="#fff"/><circle cx="40.30" cy="40.29" r="0.59" fill="#fff"/><path d="M26.2 45.2h9.6q0 5.9 -4.8 5.9q-4.8 0 -4.8 -5.9z" fill="#5e1b16" stroke="#2a1d15" stroke-width="1.8" stroke-linejoin="round"/><path d="M28.12 49.92q2.88 -2.48 5.76 0q-0.77 1.30 -2.88 1.30q-2.11 0 -2.88 -1.30z" fill="#ff8d8d"/></svg>
-    <svg class="logo bin-logo" viewBox="0 0 64 64" role="img" data-i18n-aria-label="bin.name">
-      <defs>
-        <linearGradient id="binSteel"><stop stop-color="#87929b"/><stop offset=".27" stop-color="#e6edf0"/><stop offset=".58" stop-color="#aab6bc"/><stop offset="1" stop-color="#737e89"/></linearGradient>
-      </defs>
-      <g stroke="#524a43" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
-        <path fill="url(#binSteel)" d="M13 20h38l-3 32q-.4 5-16 5T16 52z"/>
-        <path fill="none" stroke="#6a7178" d="m22 29 1.5 19M32 30v20m10-21-1.5 19"/>
-        <path fill="#afb9bf" d="M24 15v-5q0-3 8-3t8 3v5Z"/>
-        <path fill="url(#binSteel)" d="M9 18c1-8 45-8 46 0v4q-23 4-46 0Z"/>
-        <path fill="none" stroke="#f8fbff" stroke-width="2.5" d="M15 18q7-2.6 16-2"/>
-      </g>
-    </svg>
-    <h1 data-i18n-aria-label="game.title" aria-label="블록 퍼즐 UTOPIA"><span data-i18n="game.base">블록 퍼즐</span><b class="all" aria-hidden="true">UTOPIA</b></h1>
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg>
+    <h1 data-i18n="world.utopia">유토피아</h1>
   </div>
   <div id="levelLabel">레벨 1</div>
   <nav>
@@ -278,7 +353,9 @@ header.long-level #levelLabel{white-space:nowrap}
     <button id="pauseBtn" data-i18n-aria-label="pause" aria-label="일시정지" data-i18n-title="pause" title="일시정지"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3.2"/></svg></button>
   </nav>
 </header>
-<section id="stage"><canvas id="scene" tabindex="-1"></canvas><div id="fade"></div><button id="skipKiln" type="button" hidden data-i18n="bin.skip">건너뛰기</button>
+<section id="stage"><canvas id="scene" tabindex="-1"></canvas>
+<div class="worldLabel" id="worldArrival" role="status" aria-live="polite"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="arrivalLevel"></span></span></div>
+<div id="fade"></div><button id="skipKiln" type="button" hidden data-i18n="bin.skip">건너뛰기</button>
 <a id="arcadeFace" href="https://aaffffffffff123-lang.github.io/arcade/" target="_top" data-i18n-aria-label="arcade" aria-label="혐규오락실">
   <svg viewBox="0 0 48 48" aria-hidden="true">
     <path d="M24.00 2.84 C27.19 2.93 30.48 3.49 33.44 4.70 C36.39 5.91 39.79 7.65 41.72 10.08 C43.64 12.51 44.41 16.18 44.97 19.28 C45.53 22.39 45.73 25.72 45.08 28.74 C44.42 31.76 43.07 35.11 41.06 37.40 C39.05 39.69 35.87 41.15 33.03 42.47 C30.19 43.79 27.09 45.14 24.00 45.31 C20.91 45.47 17.40 44.72 14.49 43.46 C11.58 42.19 8.30 40.21 6.54 37.72 C4.78 35.22 4.45 31.57 3.93 28.51 C3.41 25.45 2.76 22.23 3.42 19.37 C4.08 16.52 6.10 13.90 7.91 11.36 C9.72 8.82 11.61 5.56 14.29 4.14 C16.97 2.72 20.81 2.75 24.00 2.84 Z" fill="#221D1F"/>
@@ -299,13 +376,18 @@ header.long-level #levelLabel{white-space:nowrap}
   </div>
 </footer>
 </main>
-<div class="dialog" id="pauseDlg"><div class="card">
-  <p class="sub" id="pauseSub">레벨 1</p><h2 data-i18n="pause">일시정지</h2>
+<div class="dialog" id="pauseDlg" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseLocation"><div class="card">
+  <div class="worldCap">
+    <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
+    <div class="worldLabel" id="pauseLocation"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="pauseSub"></span></span></div>
+    <h2 id="pauseTitle" data-i18n="pause">일시정지</h2>
+  </div>
   <button class="primary" id="resumeBtn" data-i18n="resume">계속하기</button>
   <button class="secondary" id="restartBtn" data-i18n="restart">이 판 다시 하기</button>
   <button class="secondary" id="upBtn" hidden data-i18n="bin.up">위로 올라가기</button>
   <button class="secondary" id="replayBtn" hidden data-i18n="replay">지난 판 다시 하기</button>
   <button class="secondary" id="downBtn" hidden data-i18n="bin.down">쓰레기통으로 내려가기</button>
+  <button class="secondary worldBack" type="button" id="worldReturn" hidden><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markHome" xlink:href="#markHome"/></svg><span data-i18n="paper.back">원래 세계로 돌아가기</span><small></small></button>
   <label class="language-setting">
     <span data-i18n="settings.language">언어</span>
     <select data-language-select>
@@ -13551,6 +13633,8 @@ const blockPuzzleMessages = {
     "settings.language": "언어",
     "settings.auto": "브라우저 언어",
     "level": "레벨 {level}",
+    "world.utopia": "유토피아",
+    "paper.back": "원래 세계로 돌아가기",
     "start": "시작하기",
     "continueLevel": "레벨 {level} 이어하기",
     "pause": "일시정지",
@@ -13626,6 +13710,8 @@ const blockPuzzleMessages = {
     "settings.language": "言語",
     "settings.auto": "ブラウザーの言語",
     "level": "レベル {level}",
+    "world.utopia": "ユートピア",
+    "paper.back": "元の世界に戻る",
     "start": "はじめる",
     "continueLevel": "レベル {level} から再開",
     "pause": "一時停止",
@@ -13701,6 +13787,8 @@ const blockPuzzleMessages = {
     "settings.language": "Language",
     "settings.auto": "Browser language",
     "level": "Level {level}",
+    "world.utopia": "Utopia",
+    "paper.back": "Back to the original world",
     "start": "Start",
     "continueLevel": "Continue level {level}",
     "pause": "Pause",
@@ -13776,6 +13864,8 @@ const blockPuzzleMessages = {
     "settings.language": "语言",
     "settings.auto": "跟随浏览器",
     "level": "第 {level} 关",
+    "world.utopia": "乌托邦",
+    "paper.back": "回到原来的世界",
     "start": "开始游戏",
     "continueLevel": "继续第 {level} 关",
     "pause": "暂停",
@@ -13851,6 +13941,8 @@ const blockPuzzleMessages = {
     "settings.language": "語言",
     "settings.auto": "依瀏覽器設定",
     "level": "第 {level} 關",
+    "world.utopia": "烏托邦",
+    "paper.back": "回到原來的世界",
     "start": "開始遊戲",
     "continueLevel": "繼續第 {level} 關",
     "pause": "暫停",
@@ -13978,8 +14070,8 @@ const lighting=(async()=>{
   }catch{return null;}
 })();
 let lastYield=performance.now();
-async function yieldScene(){
-  if(performance.now()-lastYield<9)return;
+async function yieldScene(budget=9){
+  if(performance.now()-lastYield<budget)return;
   if(window.scheduler?.yield)await scheduler.yield();
   else await new Promise(resolve=>setTimeout(resolve,0));
   lastYield=performance.now();
@@ -15887,7 +15979,26 @@ function camMove(to, dur, ease = smoother) { G.camFrom = { pos: camCur.pos.clone
 function updateCam(dt) {
   if (G.camT < 1 && G.camTo) {
     G.camT = Math.min(1, G.camT + dt / G.camDur); const k = G.camEase(G.camT);
-    camCur.pos.lerpVectors(G.camFrom.pos, G.camTo.pos, k); camCur.target.lerpVectors(G.camFrom.target, G.camTo.target, k); camCur.fov = lerp(G.camFrom.fov, G.camTo.fov, k);
+    camCur.target.lerpVectors(G.camFrom.target, G.camTo.target, k);
+    camCur.fov=lerp(G.camFrom.fov,G.camTo.fov,k);
+    if(G.mode==='intro'&&G.introCamStarted&&G.camTo===G.camGame){
+      // Orbit the stationary rack, keeping its projected centre on a straight
+      // line. A position lerp dives inward and then backs away mid-zoom.
+      const A=G.camFrom,B=G.camTo,ref=V3(G.layout.portrait?0:G.layout.rx0+G.layout.regionW/2,0,
+        (G.layout.rz0+G.layout.rackBottom)/2);
+      const pitch=c=>Math.atan2(c.pos.y-c.target.y,c.pos.z-c.target.z);
+      const project=c=>{
+        const a=pitch(c),s=Math.sin(a),v=Math.cos(a),z=ref.z-c.target.z,y=ref.y-c.target.y;
+        const scale=(c.pos.distanceTo(c.target)-z*v-y*s)*Math.tan(c.fov*Math.PI/360);
+        return [(ref.x-c.target.x)/scale,(y*v-z*s)/scale,scale];
+      };
+      const x=project(A),y=project(B),a=lerp(pitch(A),pitch(B),k),s=Math.sin(a),v=Math.cos(a);
+      const scale=1/lerp(1/x[2],1/y[2],k),height=lerp(A.target.y,B.target.y,k);
+      const z=((ref.y-height)*v-lerp(x[1],y[1],k)*scale)/s;
+      const d=scale/Math.tan(camCur.fov*Math.PI/360)+z*v+(ref.y-height)*s;
+      camCur.target.set(ref.x-lerp(x[0],y[0],k)*scale,height,ref.z-z);
+      camCur.pos.copy(camCur.target);camCur.pos.y+=d*s;camCur.pos.z+=d*v;
+    }else camCur.pos.lerpVectors(G.camFrom.pos,G.camTo.pos,k);
   }
   applyCam();
 }
@@ -15900,9 +16011,16 @@ function resize() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
   camera.aspect = w / h;
   if (G.pieces.length && !BINW?.entering) {
+    const wasPortrait=G.layout?.portrait;
     computeLayout(false); BIN.root.position.set(BIN.tgt.x, 0, BIN.tgt.z);
     if (G.rescue && BSTAGE.set && BSTAGE.set.visible && G.rescue.phase === 'play') { fitBinStageSet(); fillBinStageHeap(G.rescue); socPopulate(G.rescue.T); }
-    for (const p of G.pieces) if ((p.state === 'rack' || p.state === 'pant') && p.m) { p.wp.copy(p.spot); p.sc = G.rackScale; }
+    for(const p of G.pieces){
+      if(G.mode==='intro'&&p.run){
+        if(wasPortrait!==G.layout.portrait&&(p.state!=='run'||p.run.skid>=0||p.run.shift))rvRackShift(p);
+      }else if((p.state==='rack'||p.state==='pant')&&p.m){
+        p.wp.copy(p.spot);p.sc=G.rackScale;
+      }
+    }
     if (G.restartSweep) {
       for (const e of G.restartSweep.entries) if (!e.p.discarded) {
         if (e.onBoard) gridWorld(e.p, e.p.pos, e.from);
@@ -15910,7 +16028,7 @@ function resize() {
       }
     }
     if (G.mode === 'title') setCam(G.camIntro);
-    else if (G.mode === 'intro') { if (G.introCamStarted && G.camT < 1) G.camTo = G.camGame; else if (G.introCamStarted) setCam(G.camGame); else setCam(G.camIntro); }
+    else if (G.mode === 'intro') { if (G.introCamStarted && G.camT < 1) G.camTo = G.camGame; else if (G.introCamStarted) setCam(G.camGame); else {G.camTo=null;G.camT=1;G.camIntro=rvEntryView();setCam(G.camIntro)} }
     else if (G.mode === 'stack') { const c = HEAP.job?.reach?hReachCamera(HEAP.job.reach):hCam(HEAP.job?.phase||'fly'); if (G.camT < 1) G.camTo = c; else setCam(c); }
     else if (G.mode === 'rebuild') { const c = RB.t < RB.C + .55 ? rbCam() : G.camGame; if (G.camT < 1) G.camTo = c; else setCam(c); }
     else if (G.mode === 'lift') { const tc = towerCam(TOWER.height + (G.lift && !G.lift.landed ? G.lift.d.h : 0)); if (G.camT < 1) G.camTo = tc; else setCam(tc); }
@@ -16689,6 +16807,37 @@ function finishLevelLayout(L) {
 }
 
 /* ---------- 13. intro: the crowd ---------- */
+// Fit a stationary perspective to the actual lanes. Near the rack the
+// runners fill more of the screen than at the far end of the course.
+function rvEntryView(){
+  const portrait=G.layout.portrait, aspect=Math.max(.1,camera.aspect);
+  const fov=portrait?49:38, a=portrait?.60:.43, sin=Math.sin(a), cos=Math.cos(a);
+  const slope=Math.tan(fov*Math.PI/360),cx=portrait?0:G.layout.S*.42;
+  let cz=portrait?0:-5,dist=0;
+  function visit(fn){
+    for(const p of G.pieces){
+      const margin=Math.max(p.w,p.h)*p.sc*.55+.74;
+      for(const v of p.run.curve.points)fn(v,margin);
+      fn(p.spot,margin);
+    }
+    for(const x of [-3.2,3.2])for(const z of [-3.2,3.2])fn({x,z},.25);
+  }
+  for(let i=0;i<4;i++){
+    dist=0;
+    visit((v,r)=>{
+      const z=v.z-cz;
+      dist=Math.max(dist,z*cos+r+Math.max((Math.abs(v.x-cx)+r)/aspect,Math.abs(z*sin)+r)/(slope*.94));
+    });
+    if(i===3)break;
+    let top=-Infinity,bottom=Infinity;
+    visit((v,r)=>{
+      const z=v.z-cz,d=Math.max(.1,dist-z*cos-r);
+      top=Math.max(top,(-z*sin+r)/d);bottom=Math.min(bottom,(-z*sin-r)/d);
+    });
+    cz-=(top+bottom)*.45*dist/sin;
+  }
+  return {target:V3(cx,0,cz),pos:V3(cx,dist*sin,cz+dist*cos),fov};
+}
 function startIntro(fromTitle) {
   G.mode = 'intro'; G.modeT = 0; G.introCamStarted = false; document.body.classList.add('cinema');
   G.clock++; saveClock(); binLevelStart(); // one more attempt: everything in the bin is one step older
@@ -16697,10 +16846,10 @@ function startIntro(fromTitle) {
     p.state = 'run'; p.sc = G.rackScale; p.fade = 1;
     const r=Math.random,curve=rvRunRoute(p,edges);
     const Lc = curve.getLength();
-    const late = fromTitle === 'tower' ? 0.5 : 0, d0 = rand(0.0, 0.55) + late, Ta = rand(3.6, 4.6) + late;
+    const late = fromTitle === 'tower' ? .6 : fromTitle==='restart'?.36:0, d0 = rand(0.0, 0.55) + late, Ta = rand(3.6, 4.6) + late;
     const trip = r() < 0.33 ? { at: Lc * rand(0.3, 0.6), dur: 0.72, t: -1 } : null;
     const v = Lc / (Ta - d0 - (trip ? trip.dur * 0.7 : 0));
-    p.run = { curve, L: Lc, v, d0, trip, dist: 0, skid: -1, skidFrom: 0, sepX: 0, sweat: r() < 0.45, lastStep: 0 };
+    p.run = { curve, L: Lc, v, d0, trip, dist: 0, skid: -1, skidFrom: 0, sepX: 0, minX: -Infinity, maxX: Infinity, sweat: r() < 0.45, lastStep: 0 };
     p.wp.copy(curve.points[0]); p.heading = 0; p.phase = r() * TAU; setMood(p, 'run');
     p.m.root.visible = true;
   }
@@ -16713,14 +16862,31 @@ function startIntro(fromTitle) {
     const dur = 0.45 + 0.08 * Math.min(nBin, 10);
     near.forEach((c, i) => { if (i === 0 || (i < 3 && c.d < R0 + 1.6)) c.p.run.flinch = { dur: dur * rand(0.92, 1.08) }; });
   }
-  if (fromTitle === 'restart') { camMove(G.camIntro, 0.85, smoother); G.introCamAt = 1.0; }
-  else if (fromTitle === 'tower') { camMove(G.camIntro, 1.5, smoother); G.introCamAt = 1.75; }
-  else { if (fromTitle !== 'keepcam') setCam(G.camIntro); G.introCamAt = 0.75; G.camTo = null; G.camT = 1; }
+  G.camIntro=rvEntryView();
+  if(fromTitle==='tower'||fromTitle==='restart')camMove(G.camIntro,fromTitle==='tower'?.58:.34,smoother);
+  else {G.camTo=null;G.camT=1;setCam(G.camIntro)}
   refreshStains();
   say(''); controls();
 }
 function binCue() { // the bin answers the stare: knocking if anything in it still moves
   if (BINS.items.some(it => binAge(it) <= 2)) { const t = G.time + 0.12; BINS.knockQ.push(t, t + rand(0.17, 0.24), t + rand(0.4, 0.5)); BINS.knockT = Math.max(BINS.knockT, 3); }
+}
+// A rotation can move the rack from below the tray to its right. Keep the safe
+// passage around the pile, then land on the new rack in one continuous hop.
+function rvRackShift(p){
+  const R=p.run,from=p.wp.clone(),distance=from.distanceTo(p.spot);
+  R.shift={from,scale:p.sc,heading:p.heading,t:0,dur:clamp(distance*.075,.25,.85),
+    lift:Math.min(1.35,distance*.2)};
+}
+function rvRackStep(p,dt){
+  const a=p.run.shift,k=clamp((a.t+=dt)/a.dur),u=smooth(k);
+  p.wp.lerpVectors(a.from,p.spot,u);
+  p.wp.y+=a.lift*Math.sin(k*Math.PI);
+  p.sc=lerp(a.scale,G.rackScale,u);
+  p.heading=a.heading*(1-u);
+  if(k<1)return;
+  p.run.shift=null;p.wp.copy(p.spot);p.sc=G.rackScale;
+  if(p.state==='run')arrive(p);
 }
 function updateRun(p, dt) {
   const R = p.run, t = G.modeT;
@@ -16729,7 +16895,7 @@ function updateRun(p, dt) {
     let sp = R.v;
     if (R.trip && R.trip.t < 0 && R.dist >= R.trip.at) { R.trip.t = 0; setMood(p, 'dizzy'); SND.trip && SND.trip(p); }
     if (R.trip && R.trip.t >= 0 && R.trip.t < R.trip.dur) { R.trip.t += dt; sp = R.v * (R.trip.t < 0.42 ? 0.55 : 0.05); if (R.trip.t >= R.trip.dur) { setMood(p, 'run'); } }
-    R.dist += sp * dt;
+    R.dist = Math.min(R.L,R.dist + sp * dt);
     if (R.dist >= R.L - 1.5) { R.skid = 0; R.skidFrom = R.dist; SND.skid && SND.skid(p); dustBurst(p.wp, 4, 0.55); }
   } else {
     R.skid += dt; const k = easeOut(R.skid / 0.5); R.dist = lerp(R.skidFrom, R.L, k);
@@ -16737,15 +16903,25 @@ function updateRun(p, dt) {
     if (k >= 1) { arrive(p); return; }
   }
   placeRunner(p, dt, dt);
+  if(R.skid===0&&!R.curve.points.at(-1).equals(p.spot))rvRackShift(p);
 }
 function placeRunner(p, adv, dt) {
   const R = p.run; const u = clamp(R.dist / R.L);
   const pt = R.curve.getPointAt(u), tg = R.curve.getTangentAt(Math.min(0.999, u + 0.001));
   // The footwork and other runners can nudge a block sideways, never backwards.
   const weave = (R.skid < 0 && G.modeT > R.d0) ? Math.sin(G.time * 4.2 + p.seed * 3) * 0.16 * (1 - u * 0.8) : 0;
-  const settle=R.skid<0?1:1-easeOut(R.skid/.5);
-  p.wp.set(pt.x + (tg.z*weave + R.sepX)*settle, 0, pt.z);
-  R.sepX *= Math.exp(-dt * 2.5);
+  // Fade separation over the last few world units, before the skid.
+  const settle=smooth((R.L-R.dist)/5);
+  const {side,low,high,start,dz}=R.curve.lane;
+  const i=clamp(Math.floor((pt.z-start)/dz),0,low.length-2),j=i+1;
+  const lo=Math.max(-.85,low[i],low[j]),hi=Math.min(.85,high[i],high[j]);
+  const sway=tg.z*weave;
+  const prev=R.appliedX||0,step=Math.min(dt*4,Math.max(0,R.dist-(R.prevDist||0))*.45);R.prevDist=R.dist;
+  const off=side*clamp(side*(sway+clamp(R.sepX,prev-step,prev+step)),lo,hi);
+  R.appliedX=off-sway;
+  R.minX=(side>0?lo:-hi)-sway;R.maxX=(side>0?hi:-lo)-sway;
+  p.wp.set(pt.x+off*settle,0,pt.z);
+  R.sepX=(off-sway)*Math.exp(-dt*2.5);
   const want = Math.atan2(tg.x, tg.z) * (R.skid < 0 ? 1 : 1 - easeOut(R.skid / 0.5));
   p.heading = lerpAngle(p.heading, want, clamp(dt * 9));
   if (G.modeT >= R.d0) {
@@ -16772,7 +16948,12 @@ function separation(dt) {
     const dx = b.wp.x - a.wp.x, dz = b.wp.z - a.wp.z, d = Math.hypot(dx, dz) || 0.01, min = (ra + rb) * 0.92;
     if (d < min) {
       const push=(min-d)*.5*(Math.abs(dx)<.01 ? (a.spot.x<=b.spot.x?1:-1) : dx/d);
-      a.run.sepX-=push;b.run.sepX+=push;
+      // Give unused separation to the runner with space on its side.
+      const A=a.run,B=b.run;
+      const ax=clamp(A.sepX-push,A.minX,A.maxX)-A.sepX;
+      const bx=clamp(B.sepX+2*push+ax,B.minX,B.maxX)-B.sepX;
+      A.sepX=clamp(A.sepX+bx-2*push,A.minX,A.maxX);
+      B.sepX+=bx;
     }
   }
 }
@@ -19983,7 +20164,9 @@ function flInit() {
 }
 function flAdd(pos, vel, size, ci, tear, depth) {
   flInit(); const L = tear ? FL.tears : FL.drops; if (L.length >= (tear ? 90 : FL.cap)) L.shift();
-  L.push({ p: pos.clone(), v: vel.clone(), s0: size, r: size * (tear || depth ? 0.3 : 0.41), ci, t: 0, depth: depth || 0, wob: Math.random() * TAU });
+  const d = { p: pos.clone(), v: vel.clone(), s0: size, r: size * (tear || depth ? 0.3 : 0.41), ci, t: 0, depth: depth || 0, wob: Math.random() * TAU };
+  if (FL.tag === 'pile' && !tear) { d.pile = true; d.bounce = FL.bounce || 0; hDropPath(d); } // from the pile: where it will come down
+  L.push(d);
 }
 function juiceDrop(pos, ci, vel, size = 0.075) { flAdd(pos, vel, size, ci, false, 0); }
 function tearDrop(pos, vel, size = 0.04) { flAdd(pos, vel, size, -1, true, 0); }
@@ -19992,7 +20175,7 @@ function flLand(d, gy, tear) {
   // Secondary droplets are already drawn around the splash in SPLAT.
   // Keep their bounce without letting them evict a whole pool or play a second drip.
   if (d.depth) return;
-  addPuddle(at, tear ? -1 : d.ci, d.s0 * rand(0.95, 1.6), d.v);
+  if (d.pile) hMudLand(at, d.ci, d.s0); else addPuddle(at, tear ? -1 : d.ci, d.s0 * rand(0.95, 1.6), d.v);
   if (!tear && d.depth < 1 && d.s0 > 0.045 && sp > 2.6) { // it hits hard: a few small droplets jump back out of the splash
     const n = 2 + ((Math.random() * 3) | 0), hv = Math.hypot(d.v.x, d.v.z), dx = hv > 0.2 ? d.v.x / hv : 0, dz = hv > 0.2 ? d.v.z / hv : 0;
     for (let i = 0; i < n; i++) { const a = rand(0, TAU), o = rand(0.5, 1.3); flAdd(at.clone().add(V3(0, 0.015, 0)), V3(Math.cos(a) * o + dx * 0.8, rand(0.7, 1.5), Math.sin(a) * o + dz * 0.8), d.s0 * rand(0.28, 0.42), d.ci, false, d.depth + 1); }
@@ -20006,6 +20189,7 @@ function updateFluid(dt) {
     for (let i = L.length - 1; i >= 0; i--) {
       const d = L[i]; d.t += dt; d.v.y -= 9.5 * dt; d.p.addScaledVector(d.v, dt);
       if(!tear && splashBody(d,dt)) {L.splice(i,1);continue;}
+      if (d.hit && d.t >= d.hit.t) { L.splice(i, 1); hDropHit(d); continue; }
       const gy = juiceSurf(d.p.x, d.p.z);
       if ((d.p.y - d.r <= gy + 0.004 && d.p.y > gy - 0.25) || d.p.y < -0.6 || d.t > 6) { L.splice(i, 1); if (d.t <= 6 && d.p.y >= -0.6) flLand(d, gy, tear); }
     }
@@ -20245,8 +20429,16 @@ function updateGame(dt) {
   }
   if (G.mode === 'intro') {
     separation(dt);
-    if (G.modeT > G.introCamAt && !G.introCamStarted) { G.introCamStarted = true; camMove(G.camGame, 3.55, smoother); }
-    let done = true; for (const p of G.pieces) { if (p.state === 'run') { updateRun(p, dt); done = false; } else if (p.state === 'pant' && p.pantT < 0.9) done = false; }
+    // Move into the playing view only once the runners have their feet down.
+    if(!G.introCamStarted && G.pieces.every(p=>p.state!=='run'&&!p.run?.shift)){
+      G.introCamStarted=true;camMove(G.camGame,.88,smoother);
+    }
+    let done=true;
+    for(const p of G.pieces){
+      if(p.run?.shift){rvRackStep(p,dt);done=false}
+      else if(p.state==='run'){updateRun(p,dt);done=false}
+      else if(p.state==='pant'&&p.pantT<.9)done=false;
+    }
     if (done && G.introCamStarted && G.camT >= 1) { G.mode = 'play'; G.modeT = 0; document.body.classList.remove('cinema'); say(); controls(); cutUI(); if (G.cutsTotal && !cutKnown() && G.level>1) say('hint.cutIntro'); }
   } else if (G.mode === 'beat') updateBeat(dt);
   else if (G.mode === 'cleared') { if (G.modeT > 0.9 && BIN.open < 0.05 && !G.clearShown) showClear(); }
@@ -20471,6 +20663,7 @@ const SND = (() => {
       lane.src.stop(lane.end + .002);
     }
   }
+  const PILE_EAR = new THREE.Object3D(); // where a voice from inside the pile seems to come from
   function panOf(p) { if (!p || !p.m) return 0; const v = p.m.root.getWorldPosition(V3()).project(camera); return clamp(v.x * 0.8, -0.9, 0.9); }
   function binPan() { const v = BIN.root.position.clone().project(camera); return clamp(v.x * 0.8, -0.9, 0.9); }
   function distGain(p) { if (!p || !p.m) return 1; const d = camera.position.distanceTo(p.m.root.getWorldPosition(V3())); return clamp(2.2 / (1 + d * 0.11), 0, 1.3); }
@@ -21426,6 +21619,48 @@ const SND = (() => {
       noise(t, 0.001, 0.07, 0.26, 'lowpass', 620, 200, 0.8, { pan, wet: 0.08 });
       for (const [f, g, d] of [[311, .05, .5], [523, .036, .42], [887, .02, .32], [1290, .012, .25]]) tone('sine', f, f * 0.997, t, 0.002, d, g, { pan, wet: 0.25 });
     },
+    // the pile
+    squelch(k = 1) { // the tips of the ones underneath giving way: a wet, dull crush
+      recent.squelch = recent.squelch || []; if (!ready() || !limit('squelch', 2, 160)) return;
+      const t = now(); k = clamp(Number.isFinite(k) ? k : 1, 0.2, 1.4);
+      noise(t, 0.004, 0.16 + 0.08 * k, 0.16 * k, 'lowpass', 720, 240, 1.2, { wet: 0.08 });
+      for (let i = 0; i < 4; i++) noise(t + i * rand(0.015, 0.035), 0.004, rand(0.04, 0.08), 0.1 * k, 'bandpass', rand(380, 620), rand(850, 1300), 4, { wet: 0.08 });
+      for (let i = 0; i < 3; i++) { const tt = t + 0.03 + Math.random() * 0.18, f = rand(380, 620); tone('sine', f * 1.6, f, tt, 0.002, rand(0.05, 0.09), 0.04 * k, { glide: 0.04, wet: 0.14 }); }
+      tone('sine', 150, 68, t, 0.003, 0.14, 0.12 * k, { wet: 0.05 });
+    },
+    pileGroan(pos, k = 1, w = 3) { // a voice from under the boards: dull, and only heard near the pile
+      if (!ready() || G.rescue) return;
+      const g = clamp(1.8 / (1 + camera.position.distanceTo(pos) * 0.2), 0, 1) * k; if (g < 0.06) return;
+      PILE_EAR.position.copy(pos);
+      const p = { seed: Math.abs(pos.x * 7.31 + pos.z * 3.17) % 1, cells: [0, 0, 0, 0, 0], m: { root: PILE_EAR } }, weak = w >= 3;
+      vox(p, { f0: weak ? 250 : 290, dur: weak ? 1.3 : 0.9, vary: 0.12, fs: 1.05,
+        pitch: weak ? [[0, 1.0], [0.4, 1.06], [0.9, 0.9], [1.3, 0.8]] : [[0, 0.95], [0.5, 1.1], [0.9, 1.3]],
+        vowels: [[0, 'eu'], [weak ? 1.3 : 0.9, 'eu']],
+        env: weak ? [[0.15, 0.5], [0.6, 0.7], [1.0, 0.45], [1.3, 0]] : [[0.08, 0.5], [0.5, 0.7], [0.85, 0.8], [0.9, 0]],
+        vib: 40, vibHz: 6, jit: 150, rasp: 0.7, drive: 2.6, breath: 0.4, lp: 620, trem: [9, 0.4], vol: 0.022 * g, wet: 0.32 });
+    },
+    pileBuzz: (() => { // flies over the bottom of the pile, as loud as the camera is near them
+      let nodes = null;
+      return function (onOff, n = 1, k = 1, pos = null) {
+        if (!ctx) return;
+        if (onOff && !nodes) {
+          const g = ctx.createGain(); g.gain.value = 0.0001; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 820; bp.Q.value = 1.2;
+          const am = ctx.createGain(); am.gain.value = 0.7; const amo = ctx.createOscillator(); amo.frequency.value = 17; const amg = ctx.createGain(); amg.gain.value = 0.3; amo.connect(amg); amg.connect(am.gain); amo.start();
+          const oscs = [176, 214, 249, 297].map(f => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const l = ctx.createOscillator(); l.frequency.value = 4 + Math.random() * 9; const lg = ctx.createGain(); lg.gain.value = f * 0.08; l.connect(lg); lg.connect(o.frequency); o.connect(bp); o.start(); l.start(); return [o, l]; });
+          const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+          bp.connect(am); am.connect(g); if (pn) { g.connect(pn); out(pn, 0, 0.12); } else out(g, 0, 0.12);
+          nodes = { g, oscs, amo, pn };
+        }
+        if (!nodes) return;
+        let level = 0.0001;
+        if (onOff && on && pos) {
+          level = Math.max(0.0001, Math.min(0.03, 0.01 + 0.003 * n) * k * clamp(2.4 / (1 + camera.position.distanceTo(pos) * 0.25), 0, 1));
+          if (nodes.pn) { const v = pos.clone().project(camera); nodes.pn.pan.setTargetAtTime(clamp(v.x * 0.8, -0.9, 0.9), ctx.currentTime, 0.3); }
+        }
+        nodes.g.gain.setTargetAtTime(level, ctx.currentTime, 0.25);
+        if (!onOff) { const nd = nodes; nodes = null; setTimeout(() => { try { nd.oscs.forEach(([o, l]) => { o.stop(); l.stop(); }); nd.amo.stop(); } catch (e) { } }, 900); }
+      };
+    })(),
     muffled() { if (!ready()) return; const t = now(), pan = binPan(); for (let i = 0; i < 3; i++) tone('sawtooth', 640 - i * 50, 470 - i * 40, t + i * 0.25, 0.02, 0.2, 0.05, { vib: 9, vibAmt: 20, lp: 520, pan, wet: 0.2 }); },
     buzz: (() => {
       let nodes = null;
@@ -21776,7 +22011,7 @@ const SND = (() => {
       return { peak, rms: Math.sqrt(sum / n), len: last / 44100, err, data: raw ? Array.from(d) : undefined };
     },
   };
-  const MULT = { step: 1.7, pant: 1.8, skid: 3, trip: 4, bonk: 1.9, hop: 2.2, lift: 2.3, place: 2.3, nope: 0.65, undo: 2.4, complete: 1.35, gasp: 3.2, armed: 4, sensor: 2.2, whoosh: 2.2, thud: 1.6, whimper: 2.6, fanfare: 1.1, ui: 3, lidShut: 2.6, motor: 1.5, snipOpen: 1.6, snip: 1.5, tear: 1.25, rip: 1.5, scream: 2.6, yelp: 2.6, groan: 2.6, moan: 2.6, crunch: 2.3, sob: 2.4, drip: 2.2, knock: 2.5, muffled: 3.2, dive: 2, binLand: 2.2, rise: 1.8, kiln: 2.2, sizzle: 1.6, tileLay: 2.3, heartbeat: 1.5, pour: 1.20, chime: 1.4, lidAbove: 3.2, fallWhoosh: 2.0, spent: 2.0, splat: 1.35, murmur: 2.7, cough: 3, sniff: 2.7, sigh: 3.3, mudBlub: 2.4, binCreak: 1.6, moldKnock: 2, glazeSplat: 1.5, pourEnd: 1.15, gulp: 1.85, cheerDrown: 1.7, blop: 1.25, plip: 1.85, screamChorus: 1.8, boil: 1.8, seogeok: 1.6, tteudeuk: 1.6, tteudeukWet: 1.6, fiberPop: 1.8, stretchCreak: 2, rustyCreak: 1.8, dullBite: 1.8, grind: 1.8, slipSqueak: 1.8, wetSquelch: 1.8, toothCrack: 1.8, shardTick: 2, sniffle: 2.4, snotPop: 2.2, sobWail: 2.2 };
+  const MULT = { step: 1.7, pant: 1.8, skid: 3, trip: 4, bonk: 1.9, hop: 2.2, lift: 2.3, place: 2.3, nope: 0.65, undo: 2.4, complete: 1.35, gasp: 3.2, armed: 4, sensor: 2.2, whoosh: 2.2, thud: 1.6, whimper: 2.6, fanfare: 1.1, ui: 3, lidShut: 2.6, motor: 1.5, snipOpen: 1.6, snip: 1.5, tear: 1.25, rip: 1.5, scream: 2.6, yelp: 2.6, groan: 2.6, moan: 2.6, crunch: 2.3, sob: 2.4, drip: 2.2, knock: 2.5, muffled: 3.2, dive: 2, binLand: 2.2, rise: 1.8, kiln: 2.2, sizzle: 1.6, tileLay: 2.3, heartbeat: 1.5, pour: 1.20, chime: 1.4, lidAbove: 3.2, fallWhoosh: 2.0, spent: 2.0, splat: 1.35, murmur: 2.7, cough: 3, sniff: 2.7, sigh: 3.3, mudBlub: 2.4, binCreak: 1.6, moldKnock: 2, glazeSplat: 1.5, pourEnd: 1.15, gulp: 1.85, cheerDrown: 1.7, blop: 1.25, plip: 1.85, screamChorus: 1.8, boil: 1.8, seogeok: 1.6, tteudeuk: 1.6, tteudeukWet: 1.6, fiberPop: 1.8, stretchCreak: 2, rustyCreak: 1.8, dullBite: 1.8, grind: 1.8, slipSqueak: 1.8, wetSquelch: 1.8, toothCrack: 1.8, shardTick: 2, sniffle: 2.4, snotPop: 2.2, sobWail: 2.2, squelch: 1.8, pileGroan: 2.6 };
   // Cut effects share the same transients as the cries. Leave falls, music and the main board alone.
   const BIN_CUT_MIX = {
     tteudeukWet:0.54, dullBite:0.55, wetSquelch:0.60, grind:0.68, slipSqueak:0.62, rustyCreak:0.10,
@@ -21865,6 +22100,21 @@ $('#cutBtn').addEventListener('click', () => {
 function soundUI() { $('#waves').setAttribute('d', SND.on ? 'M15.5 9q2.2 3 0 6M18.5 6.5q4 5.5 0 11' : 'M15.5 9.5l5 5m0-5-5 5'); gameText.bind($('#soundBtn'), SND.on ? 'mute' : 'unmute', {}, 'aria-label'); }
 $('#soundBtn').addEventListener('click', () => { SND.unlock(); SND.toggle(); soundUI(); SND.ui(); });
 soundUI();
+// Non-interactive location label during the existing entry/exit animation.
+const arrival=$('#worldArrival');
+let arrivalTimer=0;
+function dismissArrival(){
+  clearTimeout(arrivalTimer);
+  arrival.classList.remove('shown');
+}
+function announceWorld(level,inBin=false){
+  if(document.hidden||G.paused)return;
+  dismissArrival();
+  gameText.bind($('#arrivalLevel'),inBin?'binLevel':'level',{level});
+  arrival.classList.add('shown');
+  arrivalTimer=setTimeout(dismissArrival,1950);
+}
+stageEl.addEventListener('pointerdown',dismissArrival,{passive:true});
 function syncBinMenu() {
   const btn = $('#downBtn');
   btn.hidden = !(binStage?.visitedBin() && G.level >= BIN_UNLOCK_LEVEL && !G.rescue && !BINW.entering && !BINW.exiting);
@@ -21882,7 +22132,8 @@ function pauseGame() {
   if (G.hold) { const h = G.hold; endDrag(h.lastX, h.lastY, true); }
   if (G.cut && G.cut.stroke) { G.cut.stroke = null; clearCutPreview(); clearTrail(); }
   syncBinMenu();
-  G.paused = true; $('#pauseDlg').classList.add('open'); SND.suspend();
+  dismissArrival();
+  G.paused = true; $('#pauseDlg .card').scrollTop=0; $('#pauseDlg').classList.add('open'); SND.suspend();
 }
 function closeModals() { $('#pauseDlg').classList.remove('open'); $('#redoDlg').classList.remove('open'); $('#pickDlg').classList.remove('open'); }
 function resumeGame() { if (!G.paused) return; G.paused = false; closeModals(); SND.unlock(); last = performance.now(); }
@@ -22278,10 +22529,16 @@ function rvWoodBox(w,h,d){ // a plain plank: the grain at the same scale as on t
 // How finely timber is drawn: 0 up close; 1 on the fallen heap (fewer curve steps, the same shapes);
 // 2 an old board deep in the heap (plain boxes, the nail heads as dots, no splinters). Set only while the heap builds.
 let RV_LOD=0;
+// Many restored tiles share the same bevel. Cache only low-detail pile rails.
+const rvPileRails=new Map();
 function rvBevel(w,h,d,r=.04){
+  const key=RV_LOD===1?[w,h,d,r].join(','):null;
+  if(key&&rvPileRails.has(key))return rvPileRails.get(key).clone();
   const b=Math.min(.024,h*.25),s=RV_LOD?1:2;
   const g=new THREE.ExtrudeGeometry(roundedRectShape(w-2*b,d-2*b,r),{depth:h-2*b,bevelThickness:b,bevelSize:b,bevelSegments:s,curveSegments:s});
-  g.rotateX(-Math.PI/2);g.translate(0,b-h/2,0);return g;
+  g.rotateX(-Math.PI/2);g.translate(0,b-h/2,0);
+  if(key&&rvPileRails.size<48)rvPileRails.set(key,new THREE.BufferGeometry().copy(g));
+  return g;
 }
 /* ---------- broken wood: a tile splits into convex shards (the Voronoi cells of a few points) ---------- */
 function rvClipHalf(poly,ax,az,bx,bz){ // the part of a convex polygon nearer to a than to b
@@ -22457,7 +22714,9 @@ function rvAt(key,height=BOARD.surf){
   const [x,y]=rvXY(key);return V3((x+.5-G.N*.5)*BOARD.cs,height,(y+.5-G.N*.5)*BOARD.cs);
 }
 // Merge repeated timber parts, keeping their original material and grain.
-function rvBatch(g){
+function rvBatch(g){const it=rvBatchSteps(g);while(!it.next().done){}}
+function* rvBatchSteps(g){
+  let count=0;
   let list=new Map();
   for(const o of g.children)if(o.isMesh&&!o.name&&!o.userData.ownMat){
     if(!list.has(o.material))list.set(o.material,[]);
@@ -22471,6 +22730,7 @@ function rvBatch(g){
       geo.applyMatrix4(o.matrix);
       for(const k in arrays)arrays[k].push(...geo.attributes[k].array);
       geo.dispose();o.geometry.dispose();g.remove(o);
+      if(++count%12===0)yield;
     }
     for(const k in arrays)merged.setAttribute(k,new THREE.Float32BufferAttribute(arrays[k],k==='uv'?2:3));
     const mesh=new THREE.Mesh(merged,mat);mesh.userData.ownMat=!!mat.userData.ownMap;g.add(mesh);
@@ -22481,7 +22741,8 @@ function rvRailOf(n,area,x,y,u,v){ // a rail on the side (u,v) of cell (x,y): [t
   const w=raw?.11:ext?.20:Math.min(.32,cs*.38);
   return {w,h:raw?.24:.385,y:raw?.13:.198,raw,ext};
 }
-function rvTray(g,n,area,shadow=true,cheap=false,plain=false,o={}){
+function rvTray(...args){const it=rvTraySteps(...args);while(!it.next().done){}}
+function* rvTraySteps(g,n,area,shadow=true,cheap=false,plain=false,o={}){
   // o.skip: tiles drawn elsewhere (being smashed); o.noFloor: tiles whose floor is drawn elsewhere (breaking up);
   // o.skipSide: rails drawn elsewhere ('key|u|v', being knocked off); o.loose: keep every part its own mesh.
   // A cell of the board outside the square has nothing of its own: a block on it sticks out through the gap.
@@ -22500,9 +22761,9 @@ function rvTray(g,n,area,shadow=true,cheap=false,plain=false,o={}){
         geo.rotateX(-Math.PI/2);rvMesh(g,geo,cream,a,h+.002,b);
       }
     }
-    rvCellRails(g,n,area,key,cheap,o.skipSide);
+    rvCellRails(g,n,area,key,cheap,o.skipSide);yield;
   }
-  if(!o.loose)rvBatch(g);
+  if(!o.loose)yield* rvBatchSteps(g);
 }
 // Crumbs live in world space. Rebuilding the tray, carrying it away and
 // replacing it with rigid bodies must never regenerate or transport them.
@@ -23058,6 +23319,7 @@ function rvHammerAt(pos,swing,fade=1,yaw=1.2){
 function rvTick(dt){
   if(G.mode==='rebuild')RB.tick(dt);
   if(HEAP.job)HEAP.tick(dt);
+  hAmbient(dt);
   const f=R.action;
   if(R.hint)GUIDE_DASH_TEX.offset.x=-G.time*.9;
   for(const o of rvMarks.children){
@@ -23101,7 +23363,7 @@ for(const [a,b,f,r] of [['tray','dirt',.55,.04],['piece','dirt',.62,.05],['tray'
 const hSoil=new PHYS.Body({mass:0,shape:new PHYS.Plane(),material:MAT.dirt});hSoil.quaternion.setFromEuler(-Math.PI/2,0,0);hWorld.addBody(hSoil);
 // no plinth: the finished boards go straight down on the dirt
 TOWER.height=0;TOWER.shadow.visible=false;
-const HEAP={phase:'stand',layers:[],levels:[],chunks:[],banks:[],keep:30,mid:18,oldStep:24,oldCap:192,fullLod:1,job:null,bounds:{x0:-3,x1:3,z0:-3,z1:3,top:0},store:'bp.utopia.heap'};
+const HEAP={phase:'stand',layers:[],levels:[],chunks:[],banks:[],keep:30,mid:18,oldStep:24,fullLod:1,job:null,bounds:{x0:-3,x1:3,z0:-3,z1:3,top:0},store:'bp.utopia.heap'};
 const _hv=V3(),_hq=new THREE.Quaternion();
 // Keep collisions with the infinite floor and moving pieces unchanged. A scattered
 // layer has one enormous bounding sphere centred on the origin. Its box is tighter.
@@ -23113,12 +23375,11 @@ hBroad.intersectionTest=function(a,b,outA,outB){
 };
 
 // A positive count is still covered, a negative one has come out into the light.
+// Its size is the most boards that have ever pressed on the face at once. It never heals.
 // Missing fields in an older v2 save mean an unhurt piece.
 const hWear=r=>Math.abs(r.b||0);
-function hStage(r){
-  const v=hWear(r);
-  return v>=7?4:v>=3?3:v>=2?2:v?1:0;
-}
+const hStageOf=v=>v>=7?4:v>=3?3:v>=2?2:v?1:0;
+function hStage(r){return hStageOf(hWear(r))}
 const hRecent=18;
 function hSupport(J){
   let pick=null,score=-Infinity;
@@ -23142,11 +23403,13 @@ function hLoosen(J){
   hFreeLevel(J,pick.rec,pick.frames);
 }
 
-// Query the pile only once at rest. The bins contain oriented collision shapes,
-// not screen coordinates: a neighbour hiding a face from view isn't a load.
-function hSurvey(){
-  const bins=new Map(),faces=[],cell=(x,z)=>Math.floor(x/2)+Math.floor(z/2)*8192;
-  function add(shapes,f,owner){
+// The bins contain oriented collision shapes, not screen coordinates: a neighbour hiding
+// a face from view isn't a load. A survey over a base indexes only what moves; every
+// lookup reads the resting pile from the base and the moving boards from its own bins.
+function hSurvey(base){
+  const bins=new Map(),faces=[],cell=(x,z)=>Math.floor(x/2)+Math.floor(z/2)*8192,
+    rest=base?base.bins:new Map();
+  function add(shapes,f,owner,board){
     const {x,y,z,w}=f.q,inv=f.q.clone().conjugate();
     const xx=1-2*(y*y+z*z),xy=2*(x*y-z*w),xz=2*(x*z+y*w),
       yx=2*(x*y+z*w),yy=1-2*(x*x+z*z),yz=2*(y*z-x*w),
@@ -23156,19 +23419,19 @@ function hSurvey(){
       const u=Math.abs(xx)*a+Math.abs(xy)*b+Math.abs(xz)*d,
         v=Math.abs(yx)*a+Math.abs(yy)*b+Math.abs(yz)*d,
         t=Math.abs(zx)*a+Math.abs(zy)*b+Math.abs(zz)*d;
-      const ob={c,inv,h:s.h,owner,lo:c.y-v,hi:c.y+v};
+      const ob={c,inv,h:s.h,owner,board,lo:c.y-v,hi:c.y+v};
       for(let i=Math.floor((c.x-u)/2);i<=Math.floor((c.x+u)/2);i++)
       for(let j=Math.floor((c.z-t)/2);j<=Math.floor((c.z+t)/2);j++){
         const k=i+j*8192;let list=bins.get(k);if(!list)bins.set(k,list=[]);list.push(ob);
       }
     }
   }
-  function addLevel(L){
+  function addLevel(L,parts){
     const {rec,frames}=L,n=rec.n,cs=INSET/n;
-    add(hTrayShapes(n,rec.area),frames[0],null);
+    add(parts?parts[0].shapes:hTrayShapes(n,rec.area),frames[0],null,rec);
     rec.recs.forEach((r,i)=>{
       const f=frames[i+1],c=rvCrown(r),fr=c.f;
-      add(hPieceShapes(r,n),f,r);
+      add(parts?parts[i+1].shapes:hPieceShapes(r,n),f,r,rec);
       const base=V3((r.px+r.w*.5-n*.5)*cs,BOARD.surf,(r.py+r.h*.5-n*.5)*cs).applyQuaternion(f.q).add(f.p);
       const pt=V3(fr.cx,TOP+c.peak,fr.cz).multiplyScalar(cs).applyQuaternion(f.q).add(base);
       faces.push({r,f,cs,base,pt,up:V3(0,1,0).applyQuaternion(f.q),right:V3(1,0,0).applyQuaternion(f.q),width:fr.w*cs});
@@ -23186,24 +23449,60 @@ function hSurvey(){
     }
     return true;
   }
-  function covered(e,p){
-    const obs=bins.get(cell(p.x,p.z));
+  function coveredBy(obs,e,p){
     if(obs)for(const ob of obs){
       if(ob.owner===e.r||ob.hi<p.y+.08||ob.lo>p.y+3.2)continue;
       if(hit(ob,p,UP,3.2))return true;
     }
     return false;
   }
+  function covered(e,p){
+    const k=cell(p.x,p.z);
+    return coveredBy(rest.get(k),e,p)||coveredBy(bins.get(k),e,p);
+  }
   function clear(e,dir){
     let last=null;
     for(let t=0;t<7;t+=.4){
       const k=cell(e.pt.x+dir.x*t,e.pt.z+dir.z*t);if(k===last)continue;last=k;
-      const obs=bins.get(k);
-      if(obs)for(const ob of obs)if(ob.owner!==e.r&&ob.hi>e.pt.y+.03&&hit(ob,e.pt,dir,7))return false;
+      for(const obs of [rest.get(k),bins.get(k)])
+        if(obs)for(const ob of obs)if(ob.owner!==e.r&&ob.hi>e.pt.y+.03&&hit(ob,e.pt,dir,7))return false;
     }
     return true;
   }
-  return {addLevel,faces,clear,covered};
+  // Count the boards overhead, not every rail, cell and tip. Require nearby cover
+  // first: a distant overhang alone carries no load.
+  function depth(e,p,seen){
+    if(!covered(e,p))return 0;
+    seen.clear();
+    const k=cell(p.x,p.z);
+    for(const obs of [rest.get(k),bins.get(k)])if(obs)for(const ob of obs){
+      if(ob.owner===e.r||ob.hi<p.y+.08||seen.has(ob.board))continue;
+      if(hit(ob,p,UP,Infinity))seen.add(ob.board);
+      if(seen.size>=7)return 7;
+    }
+    return seen.size;
+  }
+  // The median of three rays across the face: one edge peeking out is no relief,
+  // one edge under a corner is no load.
+  const side=V3(),seen=new Set();
+  function depthOf(e){
+    const w=e.width*.38,a=depth(e,e.pt,seen),b=depth(e,side.copy(e.pt).addScaledVector(e.right,w),seen);
+    return a===b?a:clamp(depth(e,side.copy(e.pt).addScaledVector(e.right,-w),seen),Math.min(a,b),Math.max(a,b));
+  }
+  return {addLevel,faces,bins,clear,covered,depth,depthOf};
+}
+
+// Old piles have poses but no record of what pressed on a face. Count the boards over
+// it now, the same median as in play. Never undo an injury or reset the sign of a
+// piece that has already been uncovered.
+async function hRestoreDepth({faces,depthOf}){
+  for(const e of faces){
+    const r=e.r,prev=r.b||0;
+    if(prev<0||prev>=7)continue;
+    const count=depthOf(e);
+    if(count>prev)r.b=count;
+    await yieldScene(2);
+  }
 }
 function hBurial(J,levels){
   const survey=J.plan?.survey||hSurvey();
@@ -23218,14 +23517,17 @@ function hBurial(J,levels){
   for(const e of faces){
     const r=e.r,prev=r.b||0;
     if(J.rec.recs.includes(r))continue; // this landing is still their celebration
-    if(e.cover>=2)r.b=Math.min(7,Math.abs(prev)+1);
-    else if(prev>0){
-      r.b=-prev;
-      if(prev>=2&&prev<7&&e.up.y>-.1)open.push(e);
+    // A board landing elsewhere adds no load: only more boards overhead make it worse.
+    // What pressed on it while the pile moved (J.press) stays, even if it slid away.
+    const worst=Math.max(Math.abs(prev),J.press?.get(r)||0);
+    if(e.cover>=2)r.b=Math.min(7,Math.max(worst,survey.depthOf(e)));
+    else if(prev>0||worst>Math.abs(prev)){
+      r.b=-worst;
+      if(prev>0&&worst>=2&&worst<7&&e.up.y>-.1)open.push(e);
     }
     if((r.b||0)!==prev)hRefreshFace(r);
   }
-  if(!J.instant)hPickReach(J,open,clear);
+  if(!J.instant&&!J.left)hPickReach(J,open,clear);
 }
 
 function hRects(cells){
@@ -23240,6 +23542,490 @@ function hRects(cells){
   }
   return out;
 }
+/* ---------- what the pile does to the ones at the bottom ---------- */
+// The board above rests on the highest points of a block, so those give first.
+// r.fc is how much of a block's height above its face is left standing after its
+// worst press: the tips above that line are flattened, the rest keeps its shape.
+const H_CRUSH=[1,.74,.52,.36,.26];
+const hCrushMemo=new WeakMap();
+function hCrown(r){
+  const c=rvCrown(r);
+  if(!(r.fc<1))return c;
+  const k=Math.max(.2,r.fc),m=hCrushMemo.get(r);
+  if(m&&m.k===k)return m.c;
+  const cap=c.peak+Math.max(0,c.maxH-c.peak)*k,sq=h=>h>cap?cap+(h-cap)*.16:h;
+  const out={...c,cap,maxH:sq(c.maxH),tips:c.tips.map(t=>({...t,h:sq(t.h)})),height:(x,z)=>sq(c.height(x,z))};
+  hCrushMemo.set(r,{k,c:out});return out;
+}
+// Flatten what rose above the crush line and bruise it: darker, wet with its own juice.
+function hCrushGeo(geo,rec,col){
+  const cap=TOP+hCrown(rec).cap,P=geo.attributes.position,N=geo.attributes.normal,j=juiceColor(rec.color);
+  for(let i=0;i<P.count;i++){
+    const y=P.getY(i);if(y<=cap+1e-4)continue;
+    const over=y-cap;P.setY(i,cap+over*.16);
+    if(N){const nx=N.getX(i)*.16,nz=N.getZ(i)*.16,ny=N.getY(i),l=Math.hypot(nx,ny,nz)||1;N.setXYZ(i,nx/l,ny/l,nz/l)}
+    const k=Math.min(1,.4+over*1.5)*.62;
+    col[i*3]=lerp(col[i*3],j.r*.5,k)*.84;col[i*3+1]=lerp(col[i*3+1],j.g*.5,k)*.84;col[i*3+2]=lerp(col[i*3+2],j.b*.5,k)*.84;
+  }
+  P.needsUpdate=true;if(N)N.needsUpdate=true;
+  geo.boundingBox=null;geo.computeBoundingSphere();
+}
+// A moving block whose tips give way gets a lower body at once: what rested on it sinks.
+function hCrushBody(J,it){
+  const old=it.body,n=J.batch[it.li].rec.n,f=hFrameOf(old,hFrame());
+  const b=hBody(hPieceShapes(it.r,n),hPieceMass(it.r),f,{material:MAT.piece,ld:.11,ad:.19});
+  b.velocity.copy(old.velocity);b.angularVelocity.copy(old.angularVelocity);
+  old.removeEventListener('collide',hOnHit);hWorld.removeBody(old);
+  hWorld.addBody(b);b.addEventListener('collide',hOnHit);
+  it.body=b;it.anchor=null;
+  for(const q of J.bodies)q.body.wakeUp?.();
+}
+
+/* juice: squeezed out over the rim of the board the moment the weight comes down, then running off it */
+const DRIPS=[];
+function hSpillMoving(J,it,extra){
+  const r=it.r,row=J.batch[it.li],n=row.rec.n,cs=INSET/n,tray=row.items[0]?.obj;if(!tray)return;
+  tray.updateMatrixWorld(true);
+  const x=(r.px+r.w*.5-n*.5)*cs,z=(r.py+r.h*.5-n*.5)*cs,alongX=Math.abs(x)>=Math.abs(z),sx=Math.sign(x||1),sz=Math.sign(z||1);
+  const out=BOARD.S*.5+.03,span=Math.max(r.w,r.h)*cs*.45,e=extra|0;
+  const nrm=V3(alongX?sx:0,0,alongX?0:sz).transformDirection(tray.matrixWorld);
+  const at=(y,j)=>(alongX?V3(sx*out,y,clamp(z+j,-out,out)):V3(clamp(x+j,-out,out),y,sz*out)).applyMatrix4(tray.matrixWorld);
+  for(let i=0,k=4+Math.min(3,e)*2;i<k;i++)DRIPS.push({at:G.time+rand(0,.18)+(i>3?rand(.15,.5):0),p:at(BOARD.rail+.05,rand(-span,span)),ci:r.color,
+    v:nrm.clone().multiplyScalar(rand(.25,.75)).add(V3(rand(-.12,.12),rand(.05,.35),rand(-.12,.12))),s:rand(.06,.095)});
+  for(let i=0;i<3+Math.min(3,e);i++)DRIPS.push({at:G.time+.45+i*rand(.3,.6),p:at(.05,rand(-span,span)),ci:r.color,s:rand(.05,.075)});
+}
+// Where a drop from the pile comes down: on a board on its way, or on the dirt.
+const _rf=new PHYS.Vec3(),_rt=new PHYS.Vec3(),_rr=new PHYS.RaycastResult(),_ro={skipBackfaces:true};
+function hDropPath(d){
+  const Z=TOWER.root.position.z,p=d.p.clone(),q=V3(),v=d.v.clone(),h=.1;
+  for(let t=0;t<1.8;t+=h){
+    q.copy(p).addScaledVector(v,h);q.y-=4.75*h*h;v.y-=9.5*h;
+    if(q.y<.04)return;
+    _rf.set(p.x,p.y,p.z-Z);_rt.set(q.x,q.y,q.z-Z);
+    if(hWorld.raycastClosest(_rf,_rt,_ro,_rr)&&_rr.body!==hSoil){
+      const s=_rr.distance/Math.max(1e-6,p.distanceTo(q)),n=_rr.hitNormalWorld,w=_rr.hitPointWorld;
+      d.hit={t:t+h*s,x:w.x,y:w.y,z:w.z+Z,nx:n.x,ny:n.y,nz:n.z};return;
+    }
+    p.copy(q);
+  }
+}
+// On a board it soaks in and seeps down through the pile to the dirt; some of it runs on,
+// over the edge and down to the next board.
+function hDropHit(d){
+  const h=d.hit,Z=TOWER.root.position.z,b=d.bounce|0;
+  if(Math.random()<.3)SND.drip&&SND.drip();
+  hMudAdd(h.x+rand(-.25,.25),h.z-Z+rand(-.25,.25),clamp(d.s0*3,.1,.24),d.ci,0,rand(1.5,4));
+  if(b>=4||d.s0<.035||Math.random()<.2)return;
+  let ox=h.nx,oz=h.nz,l=Math.hypot(ox,oz);
+  if(h.ny>.82||l<.05){ox=d.v.x;oz=d.v.z;l=Math.hypot(ox,oz)} // flat: it keeps going the way it came
+  if(l<.05){const a=rand(0,TAU);ox=Math.cos(a);oz=Math.sin(a);l=1}
+  ox/=l;oz/=l;
+  DRIPS.push({at:G.time+rand(.08,.3),p:V3(h.x+ox*.07,h.y+.035,h.z+oz*.07),ci:d.ci,v:V3(ox*rand(.3,.6),.02,oz*rand(.3,.6)),s:d.s0*.88,b:b+1});
+}
+
+/* the mud under the pile: every drop that gets down to the dirt stays there, and darkens */
+const MUD={list:[],max:220,mesh:[],store:'bp.utopia.mud',dirty:false,grow:0,saveAt:0};
+const MUD_COL=new THREE.Color(0x6b4228),ROT_COL=new THREE.Color(0x2e2a18);
+// a pool, not a splash: one soft, lobed blob, thick in the middle and round at the rim
+const MUD_TEX=[0,1].map(v=>{
+  const S=128,r=rngFrom(9100+v*71),cv=makeCanvas(S,S),c=cv.getContext('2d'),cx=S/2,cy=S/2,R=S*.36,n=36,pts=[];
+  for(let i=0;i<n;i++){const a=i/n*TAU,k=.78+r()*.18+.1*Math.sin(a*2+v*3)+.07*Math.sin(a*5+v);pts.push([cx+Math.cos(a)*R*k,cy+Math.sin(a)*R*k])}
+  c.fillStyle='#fff';c.beginPath();c.moveTo((pts[n-1][0]+pts[0][0])/2,(pts[n-1][1]+pts[0][1])/2);
+  for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n];c.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}
+  c.closePath();c.fill();
+  const img=c.getImageData(0,0,S,S),A=new Float32Array(S*S),T=new Float32Array(S*S);
+  for(let i=0;i<S*S;i++)A[i]=img.data[i*4+3]/255;
+  for(let pass=0;pass<4;pass++){
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){let s=0;for(let k=-2;k<=2;k++)s+=A[y*S+clamp(x+k,0,S-1)];T[y*S+x]=s/5}
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){let s=0;for(let k=-2;k<=2;k++)s+=T[clamp(y+k,0,S-1)*S+x];A[y*S+x]=s/5}
+  }
+  const map=canvasTex(S,S,cc=>{const im=cc.createImageData(S,S);
+    for(let i=0;i<S*S;i++){const h=A[i],shade=.8+.2*(1-smooth(h));im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=Math.round(255*shade);im.data[i*4+3]=Math.round(255*smooth(clamp(h*1.7)))}
+    cc.putImageData(im,0,0)});
+  const nrm=canvasTex(S,S,cc=>{const im=cc.createImageData(S,S),k=3;
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+      const i=y*S+x,hx=A[y*S+Math.min(S-1,x+1)]-A[y*S+Math.max(0,x-1)],hy=A[Math.min(S-1,y+1)*S+x]-A[Math.max(0,y-1)*S+x];
+      const nx=-hx*k,ny=hy*k,l=Math.hypot(nx,ny,1);
+      im.data[i*4]=Math.round((nx/l*.5+.5)*255);im.data[i*4+1]=Math.round((ny/l*.5+.5)*255);im.data[i*4+2]=Math.round((1/l*.5+.5)*255);im.data[i*4+3]=255;
+    }
+    cc.putImageData(im,0,0)});
+  return {map,nrm};
+});
+function hMudMesh(v){
+  if(MUD.mesh[v])return MUD.mesh[v];
+  const T=MUD_TEX[v];
+  const mat=new THREE.MeshStandardMaterial({map:T.map,normalMap:T.nrm,normalScale:new THREE.Vector2(1.1,1.1),roughness:.24,metalness:0,
+    transparent:true,opacity:.93,depthWrite:false,envMap:ENV,envMapIntensity:.5,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  ENV_USERS.push(mat);
+  const m=new THREE.InstancedMesh(SPLAT_GEO,mat,MUD.max),c=new THREE.Color();
+  for(let i=0;i<MUD.max;i++)m.setColorAt(i,c); // before the count drops: the colour buffer is sized by it
+  m.count=0;m.frustumCulled=false;m.renderOrder=1;
+  TOWER.root.add(m);return MUD.mesh[v]=m;
+}
+function hMudDraw(){
+  const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),s=V3(),p=V3(),c=new THREE.Color(),cnt=[0,0];
+  for(const u of MUD.list){
+    const v=u.v?1:0,m=hMudMesh(v),i=cnt[v]++,g=u.g>=1?1:u.g<=0?0:.4+.6*easeOut(u.g),k=Math.max(1e-4,u.r*1.55*g);
+    q.setFromAxisAngle(UP,u.a);p.set(u.x,.004,u.z);s.set(k,1,k*u.sq);
+    m.setMatrixAt(i,M4.compose(p,q,s));
+    c.copy(juiceColor(u.ci)).multiplyScalar(.75).lerp(MUD_COL,Math.min(1,.6+u.age*.15)).lerp(ROT_COL,u.k||0);
+    m.setColorAt(i,c);
+  }
+  for(const v of [0,1]){const m=hMudMesh(v);m.count=cnt[v];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+}
+function hMudAdd(x,z,r,ci,k=0,delay=0){
+  MUD.dirty=true;MUD.saveAt=G.time+2.5;
+  for(const u of MUD.list){
+    if(Math.hypot(u.x-x,u.z-z)<u.r+r){ // it runs into a pool that is already there
+      u.r=Math.min(1.3,Math.sqrt(u.r*u.r+r*r*.6));u.age*=.8;
+      if(u.ci!==ci&&Math.random()<.35)u.ci=ci;u.k=Math.max(u.k||0,k);return u;
+    }
+  }
+  const u={x,z,r,a:rand(0,TAU),sq:rand(.75,1),ci,age:0,k,v:Math.random()<.5?0:1,g:-delay};
+  MUD.list.push(u);MUD.grow++;
+  if(MUD.list.length>MUD.max){ // run the smallest into its nearest neighbour
+    let si=0;for(let i=1;i<MUD.list.length;i++)if(MUD.list[i].r<MUD.list[si].r)si=i;
+    const s=MUD.list.splice(si,1)[0];let best=null,bd=Infinity;
+    for(const o of MUD.list){const d=Math.hypot(o.x-s.x,o.z-s.z);if(d<bd){bd=d;best=o}}
+    if(best)best.r=Math.min(1.3,Math.sqrt(best.r*best.r+s.r*s.r*.5));
+  }
+  return u;
+}
+function hMudLand(at,ci,size){hMudAdd(at.x-TOWER.root.position.x,at.z-TOWER.root.position.z,clamp(size*2,.07,.16),ci)}
+function hMudSave(){MUD.saveAt=0;try{localStorage.setItem(MUD.store,JSON.stringify({v:1,s:MUD.list.map(u=>[+u.x.toFixed(2),+u.z.toFixed(2),+u.r.toFixed(3),+u.a.toFixed(2),+u.sq.toFixed(2),u.ci,+u.age.toFixed(1),+(u.k||0).toFixed(2),u.v?1:0])}))}catch(e){}}
+function hMudLoad(){
+  let d=null;try{d=JSON.parse(localStorage.getItem(MUD.store)||'null')}catch(e){}
+  if(!d||d.v!==1||!Array.isArray(d.s))return;
+  MUD.list=d.s.filter(a=>Array.isArray(a)&&a.length>=9&&a.every(Number.isFinite)).slice(-MUD.max)
+    .map(a=>({x:a[0],z:a[1],r:clamp(a[2],.02,1.3),a:a[3],sq:clamp(a[4],.5,1),ci:((a[5]|0)%PALETTE.length+PALETTE.length)%PALETTE.length,age:clamp(a[6],0,9),k:clamp(a[7]),v:a[8]?1:0,g:1}));
+}
+
+/* footprints of the ones who left: they do not dry either */
+const PRINTS={list:[],max:420,mesh:null,store:'bp.utopia.prints',dirty:false,saveAt:0};
+const PRINT_TEX=canvasTex(64,64,c=>{
+  const g=c.createRadialGradient(32,32,2,32,32,26);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.6,'rgba(255,255,255,.78)');g.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=g;c.beginPath();c.ellipse(32,33,17,24,0,0,TAU);c.fill();
+  c.fillStyle='rgba(255,255,255,.5)';for(const [x,y,r] of [[23,9,5],[41,10,4],[33,58,6]]){c.beginPath();c.arc(x,y,r,0,TAU);c.fill()} // smeared where it dragged
+});
+function hPrintMesh(){
+  if(PRINTS.mesh)return PRINTS.mesh;
+  const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);
+  const mat=new THREE.MeshStandardMaterial({map:PRINT_TEX,transparent:true,opacity:.9,depthWrite:false,roughness:.35,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const m=new THREE.InstancedMesh(g,mat,PRINTS.max),c=new THREE.Color();
+  for(let i=0;i<PRINTS.max;i++)m.setColorAt(i,c);
+  m.count=0;m.frustumCulled=false;m.renderOrder=1;
+  scene.add(m);return PRINTS.mesh=m;
+}
+function hPrintDraw(){
+  const m=hPrintMesh(),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),s=V3(),p=V3(),c=new THREE.Color();
+  PRINTS.list.forEach((u,i)=>{
+    q.setFromAxisAngle(UP,u.a);p.set(u.x,.005,u.z);s.set(u.s*.62,1,u.s);
+    m.setMatrixAt(i,M4.compose(p,q,s));
+    m.setColorAt(i,c.copy(juiceColor(u.ci)).multiplyScalar(.62).lerp(MUD_COL,Math.min(1,.5+u.age*.2)));
+  });
+  m.count=PRINTS.list.length;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
+}
+function hPrintAdd(x,z,a,s,ci){
+  PRINTS.list.push({x,z,a,s,ci,age:0});if(PRINTS.list.length>PRINTS.max)PRINTS.list.shift();
+  PRINTS.dirty=true;PRINTS.saveAt=G.time+3;
+}
+function hPrintSave(){PRINTS.saveAt=0;try{localStorage.setItem(PRINTS.store,JSON.stringify({v:1,s:PRINTS.list.map(u=>[+u.x.toFixed(1),+u.z.toFixed(1),+u.a.toFixed(1),+u.s.toFixed(2),u.ci,u.age|0])}))}catch(e){}}
+function hPrintLoad(){
+  let d=null;try{d=JSON.parse(localStorage.getItem(PRINTS.store)||'null')}catch(e){}
+  if(!d||d.v!==1||!Array.isArray(d.s))return;
+  PRINTS.list=d.s.filter(a=>Array.isArray(a)&&a.length>=6&&a.every(Number.isFinite)).slice(-PRINTS.max)
+    .map(a=>({x:a[0],z:a[1],a:a[2],s:clamp(a[3],.02,.6),ci:((a[4]|0)%PALETTE.length+PALETTE.length)%PALETTE.length,age:clamp(a[5],0,9)}));
+}
+
+/* who is down there: the faces still covered, and the dead */
+function hFacePoint(L,i){
+  const r=L.rec.recs[i],n=L.rec.n,cs=INSET/n,f=L.frames[i+1],c=rvCrown(r),fr=c.f;
+  const base=V3((r.px+r.w*.5-n*.5)*cs,BOARD.surf,(r.py+r.h*.5-n*.5)*cs).applyQuaternion(f.q).add(f.p);
+  return V3(fr.cx,TOP+c.peak,fr.cz).multiplyScalar(cs).applyQuaternion(f.q).add(base);
+}
+// Just outside the pile, level with a point inside it: where something from in there shows.
+function hOutside(p,pad=.3){
+  const b=HEAP.bounds,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+  let dx=p.x-cx,dz=p.z-cz;const l=Math.hypot(dx,dz);if(l<1e-3){dx=1;dz=0}else{dx/=l;dz/=l}
+  const tx=dx?(dx>0?b.x1-cx:b.x0-cx)/dx:Infinity,tz=dz?(dz>0?b.z1-cz:b.z0-cz)/dz:Infinity,t=Math.min(tx,tz)+pad;
+  return V3(cx+dx*t,p.y,cz+dz*t);
+}
+const PFLY={list:[],spots:[]};
+function hScanBottom(){
+  const hurt=[],rot=[];
+  for(const L of HEAP.levels.slice(-hRecent).concat(HEAP.layers))L.rec.recs.forEach((r,i)=>{
+    if(!(r.b>0)||!L.frames[i+1])return;
+    const p=hFacePoint(L,i),w=hWear(r);hurt.push({p,w});if(w>=7)rot.push(p);
+  });
+  HEAP.hurt=hurt;
+  PFLY.spots=rot.slice(-5).map(p=>{const o=hOutside(p,.3);o.y=clamp(p.y+.2,.35,4);return o});
+  for(const s of PFLY.spots){ // where the dead lie, what seeps out from under is black
+    let hit=false;
+    for(const u of MUD.list)if(Math.hypot(u.x-s.x,u.z-s.z)<u.r+.5){if((u.k||0)<.8){u.k=.8;MUD.dirty=true}hit=true}
+    if(!hit)hMudAdd(s.x+rand(-.2,.2),s.z+rand(-.2,.2),.4,0,.8);
+  }
+}
+function hFlies(dt){
+  const want=Math.min(15,PFLY.spots.length*3);
+  while(PFLY.list.length<want){
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:SPR.fly,transparent:true,depthWrite:false,opacity:0}));s.renderOrder=8;TOWER.root.add(s);
+    PFLY.list.push({s,spot:PFLY.list.length,a:rand(0,TAU),r:rand(.22,.75),h:rand(.05,.6),sp:rand(2.5,5)*(Math.random()<.5?-1:1),ph:rand(0,TAU),op:0});
+  }
+  for(let i=PFLY.list.length-1;i>=0;i--){
+    const f=PFLY.list[i],n=PFLY.spots.length,c=n?PFLY.spots[f.spot%n]:null;f.ph+=dt*13;
+    const leave=i>=want||!c;f.op=clamp(f.op+(leave?-dt*2:dt*2));
+    if(leave&&f.op<=0){TOWER.root.remove(f.s);f.s.material.dispose();PFLY.list.splice(i,1);continue}
+    if(!c)continue;
+    f.a+=f.sp*dt*.6;const r=f.r+Math.sin(f.ph*.21+i)*.1;
+    f.s.position.set(c.x+Math.cos(f.a)*r+Math.sin(f.ph*1.7)*.05,c.y+f.h+Math.sin(f.ph)*.07,c.z+Math.sin(f.a)*r+Math.cos(f.ph*1.3)*.05);
+    f.s.scale.setScalar(.16);f.s.material.opacity=f.op;f.s.material.rotation=Math.sin(f.ph)*.4;
+  }
+}
+
+/* ---------- the one who leaves ---------- */
+// Its reach goes unanswered. It heaves itself out of the pile, drops to the dirt, gets up
+// flattened and walks off, out past where the new ones come running in. Nobody follows it.
+const WALKERS=[];
+function hPieceBox(e){ // around a block in the pile, and the room above it
+  const s=Math.max(e.r.w,e.r.h)*e.cs*.5+.4,c=e.pt;
+  return {x0:c.x-s,x1:c.x+s,y0:c.y-s,y1:c.y+s+1,z0:c.z-s,z1:c.z+s,c};
+}
+function hOverlap(body,b){
+  body.updateAABB();const {lowerBound:l,upperBound:u}=body.aabb;
+  return l.x<b.x1&&u.x>b.x0&&l.y<b.y1&&u.y>b.y0&&l.z<b.z1&&u.z>b.z0;
+}
+function hLeaveStart(J){
+  const R=J.reach,e=R.e,r=e.r;
+  hReachEnd(J);J.reach=null;J.left=true;HEAP.sinceLeave=0;
+  let L=HEAP.levels.find(M=>M.rec.recs.includes(r)),stand=false;
+  if(!L){L=HEAP.layers.find(M=>M.rec.recs.includes(r));stand=!!L}
+  const chOf=M=>HEAP.chunks.find(ch=>ch.levels.includes(M));
+  if(!L||(!stand&&!chOf(L)))return false;
+  // its own board, and the few lying on or against it, come loose; the rest of the pile stays put
+  const loose=[];
+  if(!stand){
+    const box=hPieceBox(e),near=HEAP.levels.slice(-hRecent).filter(M=>M!==L&&M.body&&chOf(M)&&hOverlap(M.body,box))
+      .sort((a,b)=>a.frames[0].p.distanceTo(box.c)-b.frames[0].p.distanceTo(box.c)).slice(0,3);
+    for(const M of [L,...near])loose.push({L:M,ch:chOf(M)});
+  }
+  J.batch=[];J.bodies=[];J.press=new Map();J.pend=new Map();J.pieceOf=new Map();J.cheer=new Set([...J.rec.recs,r]);
+  J.loose=null;J.chunk=null;J.looseList=loose;J.broken=J.crashed=false;J.thud=true;J.pressAt=null;J.pressDue=false;J.newTray=null;
+  J.archived=HEAP.levels.length>0;
+  const survey=hSurvey();
+  for(const M of HEAP.levels.slice(-hRecent))if(!loose.some(q=>q.L===M))survey.addLevel(M);
+  J.plan={survey,meshes:new Map(),queue:[]};
+  for(const {L:M} of loose){hWorld.removeBody(M.body);hHideLoose(M);hFreeLevel(J,M.rec,M.frames)}
+  if(stand){
+    for(const M of HEAP.layers){hWorld.removeBody(M.body);hDisposeGroup(M.group)}
+    for(const M of HEAP.layers)hFreeLevel(J,M.rec,M.frames);
+    HEAP.layers=[];
+  }
+  const it=J.pieceOf.get(r);
+  const S=J.leaving={it,r,cs:e.cs,t:0,dir:R.dir.clone(),lastSq:-1,walker:null,pp:{seed:Math.random(),cells:r.cells,m:{root:it?.obj}}};
+  const off=V3().subVectors(camCur.pos,camCur.target);off.y=0;S.camDir=off.lengthSq()>1e-6?off.normalize():V3(0,0,1);
+  if(it){
+    hFaceUV(it.obj.children[1].geometry,0,3); // teeth gritted
+    it.body.type=PHYS.Body.KINEMATIC;it.body.velocity.set(0,0,0);it.body.angularVelocity.set(0,0,0);
+  }else S.it=null;
+  J.phase='leave';J.t=0;J.clock=0;J.quiet=0;
+  hSync(J);return true;
+}
+function hLeaveTick(J,dt){
+  const S=J.leaving;
+  if(S.it){
+    S.t+=dt;const t=S.t,b=S.it.body;
+    // it heaves itself up and out of its place in jerks, the way the camera found open
+    const go=t<.35?0:(.25+1.45*Math.max(0,Math.sin((t-.35)*8.5)))*(1-.55*smooth((t-1.4)/.5));
+    b.velocity.set(S.dir.x*go,S.dir.y*go,S.dir.z*go);
+    b.angularVelocity.set(Math.sin(t*13)*.3*go,0,Math.cos(t*11)*.3*go);
+    if(go>1.2&&t-S.lastSq>.3){S.lastSq=t;S.it.sq=J.t;S.it.sqA=.75}
+    if(!S.groaned&&t>.35){S.groaned=true;SND.groan&&SND.groan(S.pp)}
+    if(t>1.95)hLeaveStand(J,S);
+  }
+  hMotion(J,dt);
+}
+// Out of the pile: off its board for good.
+function hLeaveStand(J,S){
+  const it=S.it,row=J.batch[it.li],k=row.items.indexOf(it),slab=it.obj.children[0];
+  it.obj.updateMatrixWorld(true);
+  const M=new THREE.Matrix4().multiplyMatrices(it.obj.matrixWorld,it.pm||slab.matrix);
+  it.body.removeEventListener('collide',hOnHit);hWorld.removeBody(it.body);
+  J.bodies.splice(J.bodies.indexOf(it),1);
+  if(k>0){row.items.splice(k,1);row.rec.recs.splice(k-1,1);hPartsMemo.delete(row.rec)}
+  J.pieceOf.delete(S.r);J.press.delete(S.r);J.pend.delete(S.r);
+  hDisposeGroup(it.obj);S.it=null;
+  const w=hWalker(S.r,S.cs,M);WALKERS.push(w);S.walker=w;S.pp.m.root=w.root;
+  for(const q of J.bodies)q.body.wakeUp?.();
+}
+function hWalker(r,cs,M){
+  const col=hTint(r,new THREE.Color(PALETTE[r.color])),root=new THREE.Group(),body=new THREE.Group();root.add(body);
+  const geo=hSlabGeo(r),C=geo.attributes.color,P=geo.attributes.position,j=juiceColor(r.color);
+  for(let i=0;i<C.count;i++){ // stained with what came out of it, most of all low down
+    const k=clamp(.08+.2*(1-P.getY(i)/(TOP+.5))+.07*Math.sin(P.getX(i)*9+P.getZ(i)*7));
+    C.setXYZ(i,lerp(C.getX(i),j.r*.42,k),lerp(C.getY(i),j.g*.42,k),lerp(C.getZ(i),j.b*.42,k));
+  }
+  C.needsUpdate=true;
+  const slab=new THREE.Mesh(geo,hSlabMat),face=new THREE.Mesh(hFaceGeo(r),hFaceSheet());
+  hFaceUV(face.geometry,0,hTileAt(r,3));face.renderOrder=2;body.add(slab,face);
+  const limbMat=new THREE.MeshStandardMaterial({color:col.clone().multiplyScalar(.6),roughness:.5});
+  const armMat=new THREE.MeshStandardMaterial({color:col.clone().multiplyScalar(.84),roughness:.45});
+  const rows={};for(const [x,z] of r.cells)(rows[z]=rows[z]||[]).push(x);
+  const zs=Object.keys(rows).map(Number),zf=Math.max(...zs),zb=Math.min(...zs),legs=[],arms=[];
+  const leg=(cx,cz,sx,front)=>{
+    const p=new THREE.Group();p.position.set(cx+.5-r.w/2+sx*.24,.16,(front?cz+1-.16:cz+.16)-r.h/2);
+    const l=new THREE.Mesh(LIMB_GEO,limbMat);l.scale.set(.095,.3,.095);p.add(l);
+    const ft=new THREE.Mesh(BALL_GEO,limbMat);ft.scale.set(.135,.085,.17);ft.position.y=.3;p.add(ft);
+    p.userData={sx,front,phase:(front?0:Math.PI)+(sx>0?Math.PI:0)};body.add(p);legs.push(p);
+  };
+  leg(Math.min(...rows[zf]),zf,-1,true);leg(Math.max(...rows[zf]),zf,1,true);leg(Math.min(...rows[zb]),zb,-1,false);leg(Math.max(...rows[zb]),zb,1,false);
+  const c=hCrown(r),fr=c.f;
+  for(const s of [-1,1]){
+    const x=clamp(fr.cx+s*(fr.w*.5+.02),-r.w/2+.12,r.w/2-.12),z=fr.cz+fr.w*.1;
+    const p=new THREE.Group();p.position.set(x,TOP+c.height(x,z)-.02,z);
+    const a=new THREE.Mesh(LIMB_GEO,armMat);a.scale.set(.09,.55,.09);p.add(a);
+    const hd=new THREE.Mesh(BALL_GEO,armMat);hd.scale.setScalar(.15);hd.position.y=.57;p.add(hd);
+    p.userData={s};body.add(p);arms.push(p);
+  }
+  const sm=new THREE.MeshBasicMaterial({map:BLOB,color:SHADOW_COLOR,transparent:true,opacity:.42,depthWrite:false});
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sm);shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;shadow.visible=false;scene.add(shadow);
+  scene.add(root);
+  const p0=V3(),q0=new THREE.Quaternion(),s0=V3();M.decompose(p0,q0,s0);
+  root.position.copy(p0);root.quaternion.copy(q0);root.scale.setScalar(cs);
+  for(const o of [...legs,...arms])o.scale.setScalar(.001);
+  // where it goes: down off the pile on the side it came out, round it, and away
+  const Z=TOWER.Z,b=HEAP.bounds,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,size=Math.max(r.w,r.h)*cs*.5;
+  const g1=hOutside(V3(p0.x,0,p0.z-Z),.9+size);g1.y=0;
+  const side=g1.x>cx+.3?1:g1.x<cx-.3?-1:(Math.random()<.5?-1:1),path=[];
+  if(g1.z>cz-.5)path.push(V3(side>0?b.x1+1.3+size:b.x0-1.3-size,0,cz));
+  path.push(V3(cx+side*rand(3.5,6),0,b.z0-rand(16,22)),V3(cx+side*rand(18,30),0,b.z0-rand(110,130)));
+  g1.z+=Z;for(const q of path)q.z+=Z;
+  const yaw=Math.atan2(path[0].x-g1.x,path[0].z-g1.z),dist=p0.distanceTo(g1);
+  const w={r,cs,root,body,slab,face,legs,arms,shadow,mats:[limbMat,armMat,sm],state:'hop',t:0,p0,q0,g1,
+    qUp:new THREE.Quaternion().setFromAxisAngle(UP,yaw),heading:yaw,dur:clamp(dist/2.4,.6,1.3),hop:.25+.08*dist,
+    path,seg:0,phase:0,step:0,v:rand(.75,.9),home:V3(cx,0,cz+Z),pp:{seed:Math.random(),cells:r.cells,m:{root}}};
+  w.drip=(n,k)=>{
+    FL.tag='pile';
+    for(let i=0;i<n;i++)juiceDrop(root.localToWorld(V3(rand(-.4,.4)*r.w*.5,.12,rand(-.4,.4)*r.h*.5)),r.color,V3(rand(-.3,.3)*k,rand(.1,.6)*k,rand(-.3,.3)*k),rand(.035,.06));
+    FL.tag=null;
+  };
+  return w;
+}
+const _wd=V3(),_we=new THREE.Euler(),_wf=V3(),_wa=V3();
+function hWalkerTick(w,dt){
+  const {root,body,cs}=w;w.t+=dt;
+  if(w.state==='hop'){ // off the pile and down onto the dirt
+    const u=Math.min(1,w.t/w.dur);
+    root.position.lerpVectors(w.p0,w.g1,u);root.position.y=lerp(w.p0.y,0,u*u)+w.hop*4*u*(1-u);
+    root.quaternion.slerpQuaternions(w.q0,w.qUp,smooth(u));
+    if(u>=1){w.state='rest';w.t=0;root.position.y=0;w.shadow.visible=true;SND.squelch&&SND.squelch(.55);w.drip(5,1.4)}
+  }else if(w.state==='rest'){ // flattened where it fell, it gets its legs back under it
+    const u=Math.min(1,w.t/1.1);
+    body.scale.set(1+.12*(1-u),.76+.24*smooth(u),1+.12*(1-u));
+    for(const o of w.legs)o.scale.setScalar(Math.max(.001,smooth((u-.15)/.55)));
+    for(const o of w.arms)o.scale.setScalar(Math.max(.001,smooth((u-.35)/.55)));
+    if(u>=1){w.state='walk';w.t=0;body.scale.set(1,1,1)}
+  }else{
+    _wd.subVectors(w.path[w.seg],root.position).setY(0);const left=_wd.length();
+    if(left<.35){if(++w.seg>=w.path.length)return hWalkerGone(w)}
+    else{
+      const sp=w.v*(.62+.38*Math.abs(Math.sin(w.phase))); // a limp: one step longer than the other
+      root.position.addScaledVector(_wd.normalize(),Math.min(left,sp*dt));
+      let dy=Math.atan2(_wd.x,_wd.z)-w.heading;dy=Math.atan2(Math.sin(dy),Math.cos(dy));w.heading+=dy*Math.min(1,dt*1.8);
+    }
+    w.phase+=dt*5.2;
+    _we.set(.1+Math.sin(w.phase*2)*.03,w.heading,Math.sin(w.phase)*.08,'YXZ');root.quaternion.setFromEuler(_we);
+    body.position.y=Math.abs(Math.sin(w.phase))*.05;
+    const step=Math.floor(w.phase/Math.PI);
+    if(step!==w.step){ // a wet print at every step, fainter the further it gets
+      w.step=step;const d=Math.hypot(root.position.x-w.home.x,root.position.z-w.home.z);
+      if(d<42){const s=step&1?1:-1,f=root.localToWorld(_wf.set(s*Math.min(.3,w.r.w*.25),0,.1*w.r.h));
+        hPrintAdd(f.x,f.z,w.heading+rand(-.15,.15),cs*rand(.34,.4)*(1-d/70),w.r.color)}
+      if(d<30)SND.step&&SND.step(w.pp,.5);
+    }
+    if(w.t<7&&Math.random()<dt*1.6)w.drip(1,.6);
+    if(root.position.distanceTo(camera.position)>146)return hWalkerGone(w);
+  }
+  const walk=w.state==='walk';
+  for(const L of w.legs){
+    const u=L.userData,ph=w.phase+u.phase,sw=walk?Math.sin(ph)*.4:0,lift=walk?Math.max(0,Math.cos(ph))*.22:0;
+    _wd.set(u.sx*.5,-.62+lift,(u.front?.62:-.62)+sw);L.quaternion.setFromUnitVectors(UP,_wd.normalize());
+  }
+  for(const A of w.arms){ // hanging off its top, swinging a little
+    const s=A.userData.s;_wd.set(s*.5,-.2,-.84+Math.sin(w.phase+s)*.12);A.quaternion.setFromUnitVectors(UP,_wd.normalize());
+  }
+  if(w.shadow.visible){
+    const sz=Math.max(w.r.w,w.r.h)*cs*1.15;
+    w.shadow.position.set(root.position.x+.07,.006,root.position.z+.1);w.shadow.scale.set(sz,sz,1);w.shadow.rotation.z=-w.heading;
+  }
+  return true;
+}
+function hWalkerGone(w){
+  scene.remove(w.root);scene.remove(w.shadow);
+  w.slab.geometry.dispose();w.face.geometry.dispose();w.shadow.geometry.dispose();for(const m of w.mats)m.dispose();
+  hPrintSave();return false;
+}
+// The camera stays with it: the pile, and the one going out of it.
+function hLeaveCam(J,dt){
+  const S=J.leaving;if(!S)return;
+  let at=null;
+  if(S.walker)at=S.walker.root.position;
+  else if(S.it){S.it.obj.updateMatrixWorld();at=_wa.setFromMatrixPosition(S.it.obj.matrixWorld)}
+  if(!at)return;
+  const b=HEAP.bounds,top=Math.min(b.top,7);
+  const c=V3((Math.max(b.x0,-5.5)+Math.min(b.x1,5.5))/2,top*.45,(Math.max(b.z0,-5.5)+Math.min(b.z1,5.5))/2+TOWER.Z);
+  const mid=c.clone().lerp(at,.55);mid.y=Math.max(.7,lerp(c.y,at.y,.5));
+  const span=Math.max(5.5,c.distanceTo(at)*1.15+3.2,top*1.25);
+  const aspect=Math.max(.3,camera.aspect||.5),fov=aspect<1.1?39:32,v=Math.tan(fov*Math.PI/360);
+  const dist=span/(2*v*Math.min(1,aspect))*1.05,el=.36;
+  const pos=mid.clone().addScaledVector(S.camDir,dist*Math.cos(el));pos.y+=dist*Math.sin(el);
+  const k=1-Math.exp(-dt*(S.walker?1.4:.9));G.camTo=null;G.camT=1;
+  camCur.pos.lerp(pos,k);camCur.target.lerp(mid,k);camCur.fov=lerp(camCur.fov,fov,k);
+}
+
+/* after every landing, and at the start */
+function hBottomAfter(){
+  HEAP.sinceLeave=(HEAP.sinceLeave??9)+1;
+  for(const u of MUD.list)u.age=Math.min(9,u.age+1);
+  for(const u of PRINTS.list)u.age=Math.min(9,u.age+1);
+  MUD.dirty=PRINTS.dirty=true;hScanBottom();hMudSave();hPrintSave();
+}
+function hBottomLoad(){hMudLoad();hPrintLoad();hScanBottom();hMudDraw();hPrintDraw();MUD.dirty=PRINTS.dirty=false;MUD.saveAt=0}
+
+/* every frame, whatever else is going on */
+const _ga=V3();
+function hAmbient(dt){
+  for(let i=WALKERS.length-1;i>=0;i--)if(hWalkerTick(WALKERS[i],dt)===false)WALKERS.splice(i,1);
+  for(let i=DRIPS.length-1;i>=0;i--){
+    const d=DRIPS[i];if(G.time<d.at)continue;DRIPS.splice(i,1);
+    FL.tag='pile';FL.bounce=d.b|0;
+    juiceDrop(d.p,d.ci,d.v||V3(rand(-.05,.05),-.15,rand(-.05,.05)),d.s||rand(.045,.065));
+    FL.tag=null;FL.bounce=0;
+  }
+  if(MUD.grow){let n=0;for(const u of MUD.list)if(u.g<1){u.g=Math.min(1,u.g+(u.g<0?dt:dt/.4));n++}MUD.grow=n;MUD.dirty=true}
+  if(MUD.dirty){MUD.dirty=false;hMudDraw()}
+  if(PRINTS.dirty){PRINTS.dirty=false;hPrintDraw()}
+  if(MUD.saveAt&&G.time>MUD.saveAt)hMudSave();
+  if(PRINTS.saveAt&&G.time>PRINTS.saveAt)hPrintSave();
+  hFlies(dt);
+  if(G.rescue){SND.pileBuzz&&SND.pileBuzz(false);return}
+  // voices from under the boards: low and dull, and only loud up close
+  HEAP.groanT=(HEAP.groanT??4)-dt;
+  if(HEAP.groanT<=0){
+    const h=(HEAP.hurt||[]).filter(s=>s.w<7),near=camera.position.distanceTo(_ga.set(0,1,TOWER.Z))<20;
+    HEAP.groanT=near?rand(3,6.5):rand(7,15);
+    if(h.length){const s=h[(Math.random()*h.length)|0];SND.pileGroan&&SND.pileGroan(_ga.set(s.p.x,s.p.y,s.p.z+TOWER.Z),1,s.w)}
+  }
+  HEAP.buzzT=(HEAP.buzzT??0)-dt;
+  if(HEAP.buzzT<=0){
+    HEAP.buzzT=.35;const s=PFLY.spots;
+    if(s.length){
+      let best=null,bd=Infinity;
+      for(const p of s){_ga.set(p.x,p.y,p.z+TOWER.Z);const d=_ga.distanceTo(camera.position);if(d<bd){bd=d;best=_ga.clone()}}
+      SND.pileBuzz&&SND.pileBuzz(true,s.length*3,1,best);
+    }else SND.pileBuzz&&SND.pileBuzz(false);
+  }
+}
+
 // collision boxes, in the frame of the board (centre of the square, bottom of the tray)
 function hTrayShapes(n,area){
   const cs=INSET/n,set=new Set(area),cells=area.map(rvXY).filter(([x,y])=>rvInside(x,y,n)),out=[];
@@ -23264,7 +24050,7 @@ function hTrayShapes(n,area){
 }
 function hPieceShapes(rec,n){
   const cs=INSET/n,y0=BOARD.surf+.02*cs,y1=BOARD.surf+TOP*cs,out=[];
-  const {f,rx,rz,peak,tips}=rvCrown(rec);
+  const {f,rx,rz,peak,tips}=hCrown(rec);
   const X=x=>(rec.px+rec.w/2+x-n/2)*cs,Z=z=>(rec.py+rec.h/2+z-n/2)*cs;
   for(const [x,z,i,j] of hRects(rec.cells))out.push({c:[(rec.px+x+i/2-n/2)*cs,(y0+y1)/2,(rec.py+z+j/2-n/2)*cs],h:[i*cs/2-.045*cs,(y1-y0)/2,j*cs/2-.045*cs]});
   if(peak>.035)out.push({c:[X(f.cx),y1+peak*cs/2,Z(f.cz)],h:[rx*cs,peak*cs/2,rz*cs]});
@@ -23327,10 +24113,8 @@ function hFaceSheet(){
   hAtlas=new THREE.MeshStandardMaterial({map,transparent:true,depthWrite:false,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   return hAtlas;
 }
-function hTile(r){
-  const s=hStage(r),fv=faceVar(r);
-  return s?2+s:fv&2?2:fv;
-}
+function hTileAt(r,s){const fv=faceVar(r);return s?2+s:fv&2?2:fv}
+function hTile(r){return hTileAt(r,hStage(r))}
 function hFaceUV(g,first,tile){
   const uv=g.attributes.uv,cols=tile%4,row=1-(tile>>2);
   for(let i=0;i<6;i++){
@@ -23339,18 +24123,18 @@ function hFaceUV(g,first,tile){
   }
   uv.needsUpdate=true;
 }
-function hTint(r,c){
-  const s=hStage(r);
+function hTintAt(s,c){
   if(s)c.lerp(hAsh,[0,.05,.19,.45,.78][s]).multiplyScalar([1,.96,.88,.78,.66][s]);
   return c;
 }
+function hTint(r,c){return hTintAt(hStage(r),c)}
 const hAsh=new THREE.Color(0x948d76);
-function hRefreshFace(r,tile=hTile(r)){
+function hRefreshFace(r,tile=hTile(r),stage=hStage(r)){
   const f=hFaceRefs.get(r);
   if(f&&f.tile!==tile){hFaceUV(f.g,f.first,tile);f.tile=tile}
-  const ref=hSkinRefs.get(r),stage=hStage(r);
+  const ref=hSkinRefs.get(r);
   if(ref&&ref.stage!==stage){
-    const attr=ref.g.attributes.color,p=attr.array,now=hTint(r,new THREE.Color(PALETTE[r.color]));
+    const attr=ref.g.attributes.color,p=attr.array,now=hTintAt(stage,new THREE.Color(PALETTE[r.color]));
     for(let i=ref.first*3;i<ref.end*3;i+=3){
       p[i]*=now.r/ref.tint.r;p[i+1]*=now.g/ref.tint.g;p[i+2]*=now.b/ref.tint.b;
     }
@@ -23381,6 +24165,7 @@ function hSlabGeo(rec,lod=0){
   }
   const geo=base.clone(),col=new Float32Array(geo.attributes.position.count*3),c=hTint(rec,new THREE.Color(PALETTE[rec.color])),side=c.clone().multiplyScalar(.86);
   for(const gr of base.groups){const cc=gr.materialIndex===0?c:side;for(let i=gr.start;i<gr.start+gr.count;i++){col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b}}
+  if(rec.fc<1)hCrushGeo(geo,rec,col);
   geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.clearGroups();
   return geo;
 }
@@ -23403,6 +24188,9 @@ function hRememberWood(key,g){
     for(const a of Object.values(geo.attributes))bytes+=a.array.byteLength;
     parts.push({mat:o.material===rvInsetCache?.mat?rvCream:o.material,geo});
   }
+  return hCacheWood(key,parts,bytes);
+}
+function hCacheWood(key,parts,bytes){
   hWoodCache.set(key,{parts,bytes});hWoodBytes+=bytes;
   while(hWoodCache.size>1&&(hWoodCache.size>16||hWoodBytes>12*1024*1024)){
     const k=hWoodCache.keys().next().value;hWoodBytes-=hWoodCache.get(k).bytes;hWoodCache.delete(k);
@@ -23423,10 +24211,15 @@ function hTrayParts(n,area,lod=0,borrow=false){
 }
 // All pile transforms are rigid, with only the pieces scaled uniformly.
 function hMerge(list){
+  const it=hMergeParts(list);let row;
+  do{row=it.next()}while(!row.done);
+  return row.value;
+}
+function* hMergeParts(list){
   let size=0;for(const e of list)size+=e.geo.attributes.position.count;
   const P=new Float32Array(size*3),N=new Float32Array(size*3),U=new Float32Array(size*2),
     C=list.some(e=>e.geo.attributes.color)?new Float32Array(size*3):null;
-  let start=0;
+  let start=0,limit=4096;
   for(const {geo,m} of list){
     const attr=geo.attributes,p=attr.position.array,n=attr.normal.array,off=start*3;
     if(attr.uv)U.set(attr.uv.array,start*2);
@@ -23441,6 +24234,7 @@ function hMerge(list){
       }
     }
     start+=attr.position.count;
+    if(start>=limit){limit=start+4096;yield}
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));
@@ -23448,27 +24242,59 @@ function hMerge(list){
   g.computeBoundingBox();g.boundingSphere=g.boundingBox.getBoundingSphere(new THREE.Sphere());return g;
 }
 const hFrameM=(f,out=new THREE.Matrix4())=>out.compose(f.p,f.q,V3(1,1,1));
+// Restoring a cold tray used to batch all the timber into JS arrays and then
+// copy it again. Merge straight to the same cached, non-indexed buffers.
+function* hCacheRestoredTray(key,group){
+  const bins=new Map(),parts=[];let bytes=0,count=0;
+  for(const o of group.children){
+    if(!o.isMesh||o.name==='tray-shadow')continue;
+    const mat=o.material===rvInsetCache?.mat?rvCream:o.material;
+    if(!bins.has(mat))bins.set(mat,[]);
+    o.updateMatrix();
+    bins.get(mat).push({geo:o.geometry.index?o.geometry.toNonIndexed():o.geometry,m:o.matrix});
+    if(++count%16===0)yield;
+  }
+  for(const [mat,list] of bins){
+    const geo=yield* hMergeParts(list);
+    for(const a of Object.values(geo.attributes))bytes+=a.array.byteLength;
+    parts.push({mat,geo});yield;
+  }
+  hCacheWood(key,parts,bytes);
+}
 // everything one board leaves on the pile, as geometry in pile space, sorted by material
-function hLevelParts(L,bins,lod=0){
+function* hLevelParts(L,bins,lod=0,staged=false){
   hSlices.set(L,[]);
   const n=L.rec.n,add=(mat,geo,m,r)=>{if(!bins.has(mat))bins.set(mat,[]);bins.get(mat).push({geo,m,L,r})};
   const tm=hFrameM(L.frames[0]);
+  const key=hWoodKey(n,L.rec.area,lod);
+  if((staged||lod>1)&&!hWoodCache.has(key)){
+    const group=new THREE.Group(),it=rvTraySteps(group,n,new Set(L.rec.area),false,false,true,{loose:staged});
+    for(;;){
+      const prev=RV_LOD;RV_LOD=lod>1?2:1;
+      try{if(it.next().done)break}finally{RV_LOD=prev}
+      yield;
+    }
+    if(staged)yield* hCacheRestoredTray(key,group);
+    else hRememberWood(key,group);
+    disposeGroup(group);
+  }
   for(const {mat,geo} of hTrayParts(n,L.rec.area,lod,true))add(mat,geo,tm);
-  L.rec.recs.forEach((r,i)=>{
+  for(const [i,r] of L.rec.recs.entries()){
     const m=hFrameM(L.frames[L.frames.length>1?i+1:0]).multiply(hPieceMatrix(r,n));
     add(hSlabMat,hSlabGeo(r,lod),m,r);add(hFaceSheet(),hFaceGeo(r),m,r);
-  });
+    if(staged||lod>1)yield;
+  }
 }
 function hBuildGroup(levels,shadows,lod=0){
   const job=hGroupParts(levels,shadows,lod);let row;
   do{row=job.next()}while(!row.done);
   return row.value;
 }
-function* hGroupParts(levels,shadows,lod=0){
+function* hGroupParts(levels,shadows,lod=0,staged=false){
   const bins=new Map(),g=new THREE.Group();
-  for(const L of levels){hLevelParts(L,bins,lod);yield}
+  for(const L of levels){yield* hLevelParts(L,bins,lod,staged);yield}
   for(const [mat,list] of bins){
-    const geo=hMerge(list);let first=0;
+    const geo=yield* hMergeParts(list);let first=0;
     for(const e of list){
       const end=first+e.geo.attributes.position.count,r=e.r;
       hSlices.get(e.L).push({g:geo,first,end});
@@ -23509,10 +24335,36 @@ function hAddWreck(L,defer,idx=HEAP.levels.length-1){
   hBuildChunk(ch);hAgeChunks();
 }
 function hBuildChunk(ch){hDisposeGroup(ch.group);ch.group=hBuildGroup(ch.levels,true,ch.lod);hBoxOf(ch.group);TOWER.root.add(ch.group)}
-function hAgeChunks(){
-  const n=HEAP.levels.length;
-  for(const ch of HEAP.chunks)if(ch.lod<2&&ch.levels.length>=6&&ch.levels[5].idx<n-HEAP.keep){ch.lod=2;hBuildChunk(ch)}
-  const old=hTakeOld();if(old.length)hOldAdd(old);
+// Migration is visual only. Keep the source groups visible until their
+// complete replacement can be attached in the same frame.
+let hMigration=null,hDirty=false;
+function hAgeChunks(){hDirty=true}
+function hPumpMigration(){
+  if(!hDirty&&!hMigration)return;
+  const until=performance.now()+2;
+  do{
+    if(!hMigration){hDirty=false;hMigration=hMigrate()}
+    if(hMigration.next().done)hMigration=null;
+  }while((hDirty||hMigration)&&performance.now()<until);
+}
+function* hMigrate(){
+  const n=HEAP.levels.length,per=HEAP.oldStep/6;
+  for(const ch of HEAP.chunks){
+    if(ch.lod>=2||ch.levels.length<6||ch.levels[5].idx>=n-HEAP.keep)continue;
+    const next=yield* hGroupParts(ch.levels,true,2);
+    hBoxOf(next);
+    const prev=ch.group;ch.lod=2;ch.group=next;TOWER.root.add(next);
+    hDisposeGroup(prev);yield;
+  }
+  while(HEAP.chunks.length>per){
+    const src=HEAP.chunks.slice(0,per);
+    if(src.some(c=>c.lod<2)||src[per-1].levels[5].idx>=n-HEAP.keep-HEAP.mid)break;
+    const levels=[];for(const ch of src)levels.push(...ch.levels);
+    yield* hBankParts(levels);
+    HEAP.chunks.splice(0,per);
+    for(const ch of src)hDisposeGroup(ch.group);
+    yield;
+  }
 }
 function hTakeOld(){ // whole runs of plain chunks old enough to go into the old banks
   const n=HEAP.levels.length,per=HEAP.oldStep/6,out=[];
@@ -23524,6 +24376,7 @@ function hTakeOld(){ // whole runs of plain chunks old enough to go into the old
   return out;
 }
 function hBuildWreck(staged=false){
+  hMigration=null;hDirty=false;
   for(const ch of HEAP.chunks){hDisposeGroup(ch.group);ch.group=null}
   for(const bk of HEAP.banks)hDisposeGroup(bk.group);
   HEAP.banks=[];HEAP.chunks=[];
@@ -23536,8 +24389,19 @@ function hBuildWreck(staged=false){
   for(const ch of HEAP.chunks)hBuildChunk(ch);
 }
 async function prepareWreck(old){
-  while(old.length){hOldAdd(old.splice(0,HEAP.oldStep));await yieldScene();}
-  for(const ch of HEAP.chunks){hBuildChunk(ch);await yieldScene();}
+  // Build faces in their final state once. Split even the nearest trays into
+  // cells on cold entry, where the normal in-play wood cache is still empty.
+  async function restoreGroup(holder,levels,lod){
+    const parts=hGroupParts(levels,true,lod,true);let row;
+    while(!(row=parts.next()).done)await yieldScene(4);
+    holder.group=row.value;
+    if(!holder.stand)hBoxOf(holder.group);
+    TOWER.root.add(holder.group);await yieldScene(4);
+  }
+  for(const L of HEAP.layers)await restoreGroup(L,[L],0);
+  const job=hOldParts(old);
+  while(!job.next().done)await yieldScene(4);
+  for(const ch of HEAP.chunks)await restoreGroup(ch,ch.levels,ch.lod);
 }
 function hBoxOf(g){ // where a group lies, in pile space, for leaving it out when the camera looks elsewhere
   const box=new THREE.Box3(),b=new THREE.Box3();
@@ -23545,48 +24409,58 @@ function hBoxOf(g){ // where a group lies, in pile space, for leaving it out whe
   g.userData.box=box;return box;
 }
 /* the old banks */
-function hOldAdd(levels){
-  while(levels.length){
-    let bk=HEAP.banks[HEAP.banks.length-1];
-    if(!bk||bk.levels.length>=HEAP.oldCap){bk={levels:[],group:new THREE.Group(),parts:new Map()};HEAP.banks.push(bk);TOWER.root.add(bk.group)}
-    const take=levels.splice(0,HEAP.oldCap-bk.levels.length);
-    hOldAppend(bk,take);
-  }
+// Immutable batches avoid copying and re-uploading all previous boards.
+function hOldAdd(levels){const job=hOldParts(levels);while(!job.next().done){}}
+function* hOldParts(levels){
+  for(let i=0;i<levels.length;i+=HEAP.oldStep)
+    yield* hBankParts(levels.slice(i,i+HEAP.oldStep));
 }
-function hOldAppend(bk,levels){
-  const B=new Map();
-  for(const L of levels){hObBoard(B,L);bk.levels.push(L)}
-  for(const [mat,e] of B){
-    if(!e.i.length)continue;
-    const was=bk.parts.get(mat),add=hObArrays(e),nv=e.p.length/3;
-    let A=add;
-    if(was){ // what the bank already had, then this
-      const cat=(x,y,T)=>{if(!x)return null;const o=new T(x.length+y.length);o.set(x,0);o.set(y,x.length);return o};
-      const base=was.nv,I=new Uint32Array(was.A.i.length+add.i.length);I.set(was.A.i,0);for(let k=0;k<add.i.length;k++)I[was.A.i.length+k]=add.i[k]+base;
-      A={p:cat(was.A.p,add.p,Float32Array),n:cat(was.A.n,add.n,Int8Array),uv:add.uv?cat(was.A.uv,add.uv,Float32Array):null,c:add.c?cat(was.A.c,add.c,Uint8Array):null,i:I};
-      was.mesh.geometry.dispose();was.mesh.geometry=hObGeometry(A);was.A=A;was.nv+=nv;
-    }else{
-      const mesh=new THREE.Mesh(hObGeometry(A),mat);if(e.face)mesh.renderOrder=2;
-      bk.group.add(mesh);bk.parts.set(mat,{mesh,A,nv});
+function* hBankParts(levels){
+  // Keep growing JS arrays local to one board. Copy into final typed buffers once.
+  const group=new THREE.Group(),batches=new Map();
+  for(const L of levels){
+    const B=new Map();yield* hBoardParts(B,L);
+    for(const [mat,e] of B){
+      if(!e.i.length)continue;
+      if(!batches.has(mat))batches.set(mat,{rows:[],face:e.face,np:0,ni:0});
+      const b=batches.get(mat);
+      b.rows.push(hObArrays(e));b.np+=e.p.length;b.ni+=e.i.length;yield;
     }
   }
-  if(bk.blob){bk.group.remove(bk.blob);bk.blob.geometry.dispose()}
-  bk.blob=hBlobMesh(bk.levels);if(bk.blob)bk.group.add(bk.blob);
-  hBoxOf(bk.group);
+  for(const [mat,{rows,face,np,ni}] of batches){
+    const A={p:new Float32Array(np),n:new Int8Array(np),i:new Uint32Array(ni),
+      c:rows[0].c?new Uint8Array(np):null,uv:rows[0].uv?new Float32Array(np/3*2):null};
+    const bounds=new THREE.Box3(),box=new THREE.Box3();
+    let pos=0,idx=0;
+    for(const r of rows){
+      A.p.set(r.p,pos);A.n.set(r.n,pos);
+      if(A.c)A.c.set(r.c,pos);
+      if(A.uv)A.uv.set(r.uv,pos/3*2);
+      const base=pos/3;
+      for(let k=0;k<r.i.length;k++)A.i[idx++]=base+r.i[k];
+      bounds.union(box.setFromArray(r.p));pos+=r.p.length;yield;
+    }
+    const mesh=new THREE.Mesh(hObGeometry(A,bounds),mat);if(face)mesh.renderOrder=2;
+    group.add(mesh);batches.delete(mat);yield;
+  }
+  const blob=hBlobMesh(levels);if(blob)group.add(blob);
+  hBoxOf(group);HEAP.banks.push({levels,group});TOWER.root.add(group);
 }
 function hObArrays(e){ // positions as they are; directions, colours packed into bytes
   const n=new Int8Array(e.n.length);for(let k=0;k<n.length;k++)n[k]=Math.round(e.n[k]*127);
   let c=null;if(e.c){c=new Uint8Array(e.c.length);for(let k=0;k<c.length;k++)c[k]=Math.round(Math.min(1,Math.max(0,e.c[k]))*255)}
   return {p:new Float32Array(e.p),n,uv:e.uv?new Float32Array(e.uv):null,c,i:new Uint32Array(e.i)};
 }
-function hObGeometry(A){
+function hObGeometry(A,bounds){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(A.p,3));
   g.setAttribute('normal',new THREE.BufferAttribute(A.n,3,true));
   if(A.uv)g.setAttribute('uv',new THREE.BufferAttribute(A.uv,2));
   if(A.c)g.setAttribute('color',new THREE.BufferAttribute(A.c,3,true));
   const big=A.p.length/3>65535;g.setIndex(new THREE.BufferAttribute(big?A.i:Uint16Array.from(A.i),1));
-  g.computeBoundingSphere();return g;
+  if(bounds){g.boundingBox=bounds;g.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere())}
+  else g.computeBoundingSphere();
+  return g;
 }
 // The pieces. B: material → vertices in pile space (positions, directions, grain, colours) and triangles.
 const hObTmp={v:new THREE.Vector3(),n:new THREE.Vector3(),box:null};
@@ -23611,16 +24485,19 @@ function hObQuad(B,mat,M,NM,cx,cy,cz,w,d,uv=[0,0,1,1],col){ // a flat piece lyin
   e.i.push(base,base+2,base+1,base+2,base+3,base+1);
   return e;
 }
-function hObBoard(B,L){
+function hObBoard(B,L){const job=hBoardParts(B,L);while(!job.next().done){}}
+function* hBoardParts(B,L){
   const rec=L.rec,n=rec.n;
   hObTray(B,L);
-  rec.recs.forEach((r,i)=>{
+  yield;
+  for(const [i,r] of rec.recs.entries()){
     const M=hFrameM(L.frames[L.frames.length>1?i+1:0]).multiply(hPieceMatrix(r,n)),NM=new THREE.Matrix3().getNormalMatrix(M);
     hObBlock(B,r,M,NM);
     const fr=faceRect(r),tile=hTile(r);
     hObQuad(B,hFaceSheet(),M,NM,fr.cx,TOP+rvCrown(r).peak+.006,fr.cz,fr.w,fr.w*.75,[(tile%4+.015)/4,(1-(tile>>2)+.125)/2,.97/4,.75/2]).face=true;
     hSlices.delete(L);hFaceRefs.delete(r);hSkinRefs.delete(r);
-  });
+    yield;
+  }
 }
 // A board's tray: the floor in a few slabs, each run of rail in one piece with its corner posts, a nail head on every
 // plank, the raw edges and broken ends pale — the plain board without the joins between planks.
@@ -23718,13 +24595,15 @@ function hUpdateBounds(){
   HEAP.bounds=b;
 }
 // Save every part in its own resting pose between moves.
-function hStandLayer(rec,frames){
-  const L=hFallenLevel(rec,frames);L.stand=true;
-  L.group=hBuildGroup([L],true);TOWER.root.add(L.group);return L;
+function hStandLayer(rec,frames,survey){
+  const L=hFallenLevel(rec,frames,survey);L.stand=true;
+  return L; // prepareWreck builds all groups after the depth pass
 }
-function hFallenLevel(rec,frames){
+function hFallenLevel(rec,frames,survey){
   const L={rec,frames};
-  L.body=hStatic([{shapes:hTrayShapes(rec.n,rec.area),frame:frames[0]},...rec.recs.map((r,i)=>({shapes:hPieceShapes(r,rec.n),frame:frames[i+1]}))]);
+  const parts=[{shapes:hTrayShapes(rec.n,rec.area),frame:frames[0]},...rec.recs.map((r,i)=>({shapes:hPieceShapes(r,rec.n),frame:frames[i+1]}))];
+  L.body=hStatic(parts);
+  if(survey)survey.addLevel(L,parts);
   return L;
 }
 /* saving and restoring */
@@ -23734,22 +24613,42 @@ const hUnpack=a=>hFrame(V3(a[0],a[1],a[2]),new THREE.Quaternion(a[3],a[4],a[5],a
 function hSave(pending){
   // Keep progress recoverable even when a detailed pile no longer fits in storage.
   try{if(G.frontier>loadLevel())localStorage.setItem('bp.utopia.level',String(G.frontier));}catch{}
-  const data={v:2,frontier:G.frontier,phase:HEAP.phase,fallDir:HEAP.fallDir||1,
+  const data={v:2,depthV:1,frontier:G.frontier,phase:HEAP.phase,fallDir:HEAP.fallDir||1,
     layers:HEAP.layers.map(L=>({r:L.rec,f:L.frames.map(hPack)})),
     levels:HEAP.levels.map(L=>({r:L.rec,f:L.frames.map(hPack)})),pending:pending||null};
   try{const text=JSON.stringify(data);localStorage.setItem(HEAP.store,text);return localStorage.getItem(HEAP.store)===text}catch(e){return false}
 }
+function hRememberDepth(saved,raw){
+  // Persist the original snapshot without repacking its poses. A normal save
+  // (including a pending landing) wins if it happens before this idle task.
+  const write=()=>{
+    try{
+      if(localStorage.getItem(HEAP.store)!==raw)return;
+      saved.depthV=1;
+      localStorage.setItem(HEAP.store,JSON.stringify(saved));
+    }catch{} // quota or private browsing: keep the original save
+  };
+  if(window.requestIdleCallback)window.requestIdleCallback(write,{timeout:1800});
+  else setTimeout(write,100);
+}
 async function hRestore(){
-  let saved=null;try{saved=JSON.parse(localStorage.getItem(HEAP.store))}catch(e){}
+  let saved=null,raw;try{raw=localStorage.getItem(HEAP.store);saved=JSON.parse(raw)}catch(e){}
   const okF=f=>Number.isSafeInteger(f)&&f>0?f:1;
   const frontier=Math.max(okF(saved?.frontier),okF(loadLevel()));
   if(!saved||(saved.v!==1&&saved.v!==2))return {frontier};
   if(saved.v===1)return {frontier,pending:saved.pending}; // a pile from when there was a plinth: it starts again on the dirt
   try{
     HEAP.phase=saved.phase==='fallen'?'fallen':'stand';HEAP.fallDir=saved.fallDir===-1?-1:1;
-    for(const s of saved.layers||[]){HEAP.layers.push(hStandLayer(s.r,s.f.map(hUnpack)));await yieldScene();}
-    for(const s of saved.levels||[]){HEAP.levels.push(hFallenLevel(s.r,s.f.map(hUnpack)));await yieldScene();}
+    const legacy=saved.depthV!==1;
+    let survey=legacy?hSurvey():null;
+    for(const s of saved.layers||[]){HEAP.layers.push(hStandLayer(s.r,s.f.map(hUnpack),survey));await yieldScene(legacy?3:9)}
+    for(const s of saved.levels||[]){HEAP.levels.push(hFallenLevel(s.r,s.f.map(hUnpack),survey));await yieldScene(legacy?3:9)}
+    if(legacy){
+      await hRestoreDepth(survey);
+      survey=null;
+    }
     await hBuildWreck(true);
+    if(legacy&&!saved.pending)hRememberDepth(saved,raw);
   }catch(e){console.warn('pile',e)}
   hUpdateBounds();
   return {frontier,pending:saved.pending};
@@ -23823,6 +24722,7 @@ function hOnHit(e){
   const J=HEAP.job;if(!J||J.instant)return;
   const c=e.contact,v=Math.abs(c.getImpactVelocityAlongNormal());
   if(v<1.05)return;
+  J.pressDue=true; // something came down on something: see who is under it now
   const pt=V3(c.bi.position.x+c.ri.x,c.bi.position.y+c.ri.y,c.bi.position.z+c.ri.z);
   if(!J.thud&&(c.bi===J.newTray||c.bj===J.newTray)){
     J.thud=true;SND.thud();
@@ -23840,6 +24740,7 @@ function hMovingMesh(J,rec,k){
   }else{
     const r=rec.recs[k-1],m=hPieceMatrix(r,n);
     const slab=new THREE.Mesh(hSlabGeo(r),hSlabMat),face=new THREE.Mesh(hFaceGeo(r),hFaceSheet());
+    slab.userData.stage=hStage(r);
     hFaceUV(face.geometry,0,rec===J.rec?2:hTile(r));
     for(const o of [slab,face]){o.matrixAutoUpdate=false;o.matrix.copy(m);g.add(o)}
     face.renderOrder=2;
@@ -23871,12 +24772,12 @@ function hFreeLevel(J,rec,frames){
   function add(k,shapes,mass){
     const f=frames[k]||frames[0],b=hBody(shapes,mass,f,{material:k?MAT.piece:MAT.tray,ld:.11,ad:.19});
     hWorld.addBody(b);b.addEventListener('collide',hOnHit);
-    const item={li,k,body:b,f:hFrame(),start:b.position.clone(),obj:null};
+    const item={li,k,body:b,f:hFrame(),start:b.position.clone(),obj:null,r:k?rec.recs[k-1]:null};
     if(!J.instant){
       const g=item.obj=J.plan?.meshes.get(k?rec.recs[k-1]:rec)||hMovingMesh(J,rec,k);
       TOWER.root.add(g);
     }
-    J.bodies.push(item);row.items.push(item);return b;
+    J.bodies.push(item);row.items.push(item);if(item.r)J.pieceOf?.set(item.r,item);return b;
   }
   row.tray=add(0,hTrayShapes(n,rec.area),hTrayMass(rec));
   rec.recs.forEach((r,i)=>add(i+1,hPieceShapes(r,n),hPieceMass(r)));
@@ -23886,12 +24787,86 @@ function hSync(J){
   if(J.instant)return;
   for(const e of J.bodies){
     const f=hFrameOf(e.body,e.f);e.obj.position.copy(f.p);e.obj.quaternion.copy(f.q);
+    if(e.sq!=null)hSquash(J,e);
   }
+}
+// While the pile moves, a face reacts the moment more boards come to rest over it,
+// not after everything has stopped. The resting pile is indexed once per landing
+// (J.plan.survey); each look indexes only the moving boards, in their current poses.
+const hPartsMemo=new WeakMap();
+function hPartsOf(rec){
+  let parts=hPartsMemo.get(rec);
+  if(!parts){
+    parts=[{shapes:hTrayShapes(rec.n,rec.area)},...rec.recs.map(r=>({shapes:hPieceShapes(r,rec.n)}))];
+    hPartsMemo.set(rec,parts);
+  }
+  return parts;
+}
+function hPress(J){
+  J.pressDue=false;J.pressAt=J.t;
+  const base=J.plan.survey,look=hSurvey(base);
+  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+  for(const row of J.batch){
+    const frames=row.items.map(e=>e.f);
+    look.addLevel({rec:row.rec,frames},hPartsOf(row.rec));
+    for(const {p} of frames){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z)}
+  }
+  // Resting faces only change where something moved over them.
+  const near=e=>e.pt.x>x0-3.4&&e.pt.x<x1+3.4&&e.pt.z>z0-3.4&&e.pt.z<z1+3.4;
+  for(const list of [look.faces,base.faces])for(const e of list){
+    const r=e.r;
+    if(J.cheer.has(r)||(list===base.faces&&!near(e)))continue;
+    const shown=Math.max(hWear(r),J.press.get(r)||0);
+    if(shown>=7)continue;
+    const d=look.depthOf(e),w=J.pend.get(r);
+    if(d<=shown){if(w)J.pend.delete(r);continue}
+    // Look once more before reacting: a board passing overhead is no load.
+    if(!w){J.pend.set(r,{d,t:J.t});J.pressDue=true;continue}
+    const k=Math.min(d,w.d);
+    if(J.t-w.t<.06){w.d=k;J.pressDue=true;continue}
+    J.pend.delete(r);J.press.set(r,k);hPressShow(J,r,shown,k);
+  }
+}
+function hPressShow(J,r,was,d){
+  const s=hStageOf(d),it=J.pieceOf.get(r);
+  if(!it){hRefreshFace(r,hTileAt(r,s),s);return} // a resting face inside a batch
+  const [slab,face]=it.obj.children,crush=H_CRUSH[s]<(r.fc??1)-.01;
+  if(crush){ // its highest points give way under the load
+    r.fc=H_CRUSH[s];hPartsMemo.delete(J.batch[it.li].rec);
+    slab.geometry.dispose();slab.geometry=hSlabGeo(r);slab.userData.stage=hStage(r);
+    hCrushBody(J,it);
+  }
+  const from=slab.userData.stage??hStage(r);
+  hFaceUV(face.geometry,0,hTileAt(r,s));
+  if(from!==s){
+    const a=hTintAt(from,new THREE.Color(PALETTE[r.color])),b=hTintAt(s,new THREE.Color(PALETTE[r.color]));
+    const attr=slab.geometry.attributes.color,p=attr.array;
+    for(let i=0;i<p.length;i+=3){p[i]*=b.r/a.r;p[i+1]*=b.g/a.g;p[i+2]*=b.b/a.b}
+    attr.needsUpdate=true;slab.userData.stage=s;
+  }
+  it.sq=J.t;it.sqA=Math.min(1,.65+.2*(d-was)); // more boards at once, a harder squash
+  if(crush){hSpillMoving(J,it,d-was);SND.squelch&&SND.squelch(.5+.25*(d-was))}
+}
+// Pressed from above: flattened at once, swelling back, then holding the weight with a
+// shiver that fades. Only the moving copy is drawn this way: its body, and the board
+// resting on it, stay put.
+const _hSq=new THREE.Matrix4(),_hSh=new THREE.Matrix4();
+function hSquash(J,e){
+  const [slab,face]=e.obj.children,t=J.t-e.sq,a=e.sqA||1;
+  if(!e.pm)e.pm=slab.matrix.clone();
+  let k=0,sh=0;
+  if(t<.06)k=t/.06;
+  else if(t<1.2){const u=t-.06;k=Math.exp(-u*5.5)*Math.cos(u*16);sh=Math.exp(-u*2.4)*(1-Math.exp(-u*25))}
+  else e.sq=null;
+  _hSq.makeScale(1+.07*k*a,1-.2*k*a,1+.07*k*a);
+  if(sh)_hSq.premultiply(_hSh.makeTranslation(.03*a*sh*Math.sin(t*83),0,.022*a*sh*Math.sin(t*67+1.7)));
+  for(const o of [slab,face]){o.matrix.copy(e.pm).multiply(_hSq);o.matrixWorldNeedsUpdate=true}
 }
 function hDropBodies(J){
   if(J.instant)J.plan=null;
   else hWarm(J,true);
   J.batch=[];J.archived=HEAP.levels.length>0;
+  J.press=new Map();J.pend=new Map();J.pieceOf=new Map();J.cheer=new Set(J.rec.recs);
   hLoosen(J);
   // Wake the stack in exactly its last pose; no part shares a hinge or a body.
   for(const L of HEAP.layers){hWorld.removeBody(L.body);hDisposeGroup(L.group)}
@@ -23927,13 +24902,13 @@ function* hCollect(J){
     e.body.removeEventListener('collide',hOnHit);hWorld.removeBody(e.body);
   }
   const levels=J.batch.map(({rec,items})=>({rec,frames:items.map(e=>hFrameOf(e.body))}));
-  const changed=new Set();
-  if(J.loose){
-    const row=levels.shift(),L=J.loose;
-    Object.assign(L,hFallenLevel(row.rec,row.frames));L.aabb=L.runEdges=null;changed.add(J.chunk);
+  const changed=new Set(),loose=J.looseList||(J.loose?[{L:J.loose,ch:J.chunk}]:[]);
+  for(const {L,ch} of loose){
+    const row=levels.shift();
+    Object.assign(L,hFallenLevel(row.rec,row.frames));L.aabb=L.runEdges=null;changed.add(ch);
   }
   yield;
-  hBurial(J,J.plan?(J.loose?[J.loose,...levels]:levels):HEAP.levels.slice(-hRecent).concat(levels));
+  hBurial(J,J.plan?loose.map(q=>q.L).concat(levels):HEAP.levels.slice(-hRecent).concat(levels));
   yield;
   const fallen=levels.some(({frames},i)=>{
     if(!i&&!J.archived)return false;
@@ -23992,8 +24967,13 @@ function hMotion(J,dt){
     if(J.quiet>.42)break;
   }
   hSync(J);
-  if(!J.instant)hFollow(dt,'drop');
-  if(J.quiet>.42||J.t>12)hKeep(J);
+  if(!J.instant){
+    // Look at the thud, again shortly after each impact, and now and then while anything slides.
+    const since=J.t-(J.pressAt??-9);
+    if(J.plan?.survey&&J.thud&&(J.pressDue&&since>.07||J.quiet<.1&&since>.3))hPress(J);
+    if(J.leaving)hLeaveCam(J,dt);else hFollow(dt,'drop');
+  }
+  if((J.quiet>.42&&!J.leaving?.it)||J.t>12)hKeep(J);
 }
 HEAP.tick=function(dt){
   const J=HEAP.job;if(!J)return;J.t+=dt;
@@ -24009,10 +24989,15 @@ HEAP.tick=function(dt){
     return;
   }
   if(J.phase==='drop'){hMotion(J,dt);return}
-  if(J.phase==='pack'){hKeep(J);return}
+  if(J.phase==='leave'){hLeaveTick(J,dt);return}
+  if(J.phase==='pack'){if(J.leaving)hLeaveCam(J,dt);hKeep(J);return}
   if(J.phase==='settle'){
     if(J.reach)hReachTick(J);
-    if(J.t>(J.reach?2.62:J.broken?1.1:.88))hDone();
+    if(J.leaving)hLeaveCam(J,dt);
+    // nobody takes the hand: a moment later it goes on its own
+    // (not every time: right after one has gone, the next one gives up and stays)
+    if(J.reach&&!J.left&&J.t>3&&(HEAP.sinceLeave??9)>=2){if(!hLeaveStart(J))hDone();return}
+    if(J.t>(J.left?2.4:J.reach?3.05:J.broken?1.1:.88))hDone();
   }
 };
 // No cutaway. When the debris opens, let the view drift up along the slope
@@ -24029,11 +25014,11 @@ function hPickReach(J,open,clear){
         if(facing<.53||!clear(e,dir))continue;
         const score=facing*2+e.width+.08*hWear(e.r)-.48*e.cover-.28*Math.abs(a+.65)-.25*el;
         if(score<=best)continue;
-        const fr=rvCrown(e.r).f;
+        const fr=hCrown(e.r).f;
         let anchor=null;
         for(const s of [-1,1]){
           const x=clamp(fr.cx+s*(fr.w*.5+.02),-e.r.w/2+.12,e.r.w/2-.12),z=fr.cz+fr.w*.09;
-          const local=V3(x,TOP+rvCrown(e.r).height(x,z)-.012,z);
+          const local=V3(x,TOP+hCrown(e.r).height(x,z)-.012,z);
           const root=local.clone().multiplyScalar(e.cs).applyQuaternion(q).add(e.base);
           if(!clear({...e,pt:root},dir)||!clear({...e,pt:root},e.up))continue;
           const space=s*dir.dot(e.right);
@@ -24090,7 +25075,7 @@ function hReachEnd(J){
 
 function hDone(){
   hReachEnd(HEAP.job);
-  HEAP.job=null;hSave();
+  HEAP.job=null;hSave();hBottomAfter();
   const L=G.replay?G.frontier:G.level+1;G.replay=false;G.picture=null;
   setupLevel(L);startIntro('tower');
 }
@@ -24098,43 +25083,45 @@ function hSettleNow(){
   const J=HEAP.job;if(!J)return;
   J.instant=true;
   if(J.phase==='fly')hDropBodies(J);
+  if(J.phase==='leave'){if(J.leaving?.it)hLeaveStand(J,J.leaving);J.phase='drop'}
   while(J.phase==='drop'){J.t+=1/30;hMotion(J,1/30)}
   if(J.phase==='pack')hKeep(J);
-  hReachEnd(J);HEAP.job=null;hSave();
+  hReachEnd(J);HEAP.job=null;hSave();hBottomAfter();
 }
 // a board that was finished but never put on the pile (the page was closed on the clear card)
 function hLandPending(rec){
   const J={kind:'land',phase:'fly',t:0,fly:new THREE.Group(),tray:new THREE.Group(),pieces:[],rec,stand:HEAP.phase==='stand',bodies:[]};
   hUpdateBounds();J.drop=hDropFrame(J);HEAP.job=J;hSettleNow();
 }
-/* Travel toward the rack in +Z. Keep the actual left and right silhouettes
-   of the debris, so an isolated piece near the tray doesn't push the whole
-   route out to the widest point of the pile. Static bodies are in pile space. */
 function rvRunEdges(){
+  // Keep disjoint spans in each strip. A gap between two heaps may be a lane.
   const rows=new Map(),lo=new PHYS.Vec3(),hi=new PHYS.Vec3();
-  function edge(z,left,right){
-    const row=rows.get(z);
-    if(row){row.left=Math.min(row.left,left);row.right=Math.max(row.right,right);}
-    else rows.set(z,{z,left,right});
+  function add(map,z,left,right){
+    let a=map.get(z);
+    if(!a){map.set(z,[left,right]);return}
+    let i=0;
+    while(i<a.length&&a[i+1]<left)i+=2;
+    let j=i;
+    while(j<a.length&&a[j]<=right){
+      left=Math.min(left,a[j]);right=Math.max(right,a[j+1]);j+=2;
+    }
+    if(j===i+2){a[i]=left;a[i+1]=right}
+    else a.splice(i,j-i,left,right);
   }
   for(const list of [HEAP.layers,HEAP.levels])for(const L of list){
     const b=L.body;
     if(!b)continue;
     if(!L.runEdges){
-      const ends=new Map();
+      const strips=new Map();
       for(let i=0;i<b.shapes.length;i++){
         b.shapes[i].calculateWorldAABB(b.shapeOffsets[i],b.shapeOrientations[i],lo,hi);
-        for(const z of [Math.floor(lo.z),Math.ceil(hi.z)]){
-          const pair=ends.get(z);
-          if(pair){pair[0]=Math.min(pair[0],lo.x);pair[1]=Math.max(pair[1],hi.x);}
-          else ends.set(z,[lo.x,hi.x]);
-        }
+        for(let z=Math.floor(lo.z);z<=Math.floor(hi.z);z++)add(strips,z,lo.x,hi.x);
       }
-      L.runEdges=ends;
+      L.runEdges=strips;
     }
-    for(const [z,[left,right]] of L.runEdges)edge(TOWER.Z+z,left,right);
+    for(const [z,a] of L.runEdges)for(let i=0;i<a.length;i+=2)add(rows,TOWER.Z+z,a[i],a[i+1]);
   }
-  return [...rows.values()];
+  return rows;
 }
 function rvRunRoute(p,edges){
   const sp=p.spot,half=G.layout.S/2,portrait=G.layout.portrait;
@@ -24143,46 +25130,102 @@ function rvRunRoute(p,edges){
   const x0=rand(.35,8)+Math.abs(sp.x)*.25;
   const pad=.5*Math.max(p.w,p.h)*p.sc+rand(.32,.77);
   const lane=half+pad;
-  const stops=[{z:start,x:x0},{z:sp.z,x:side*sp.x}];
-  for(const row of edges){
-    const x=(side<0?-row.left:row.right)+pad;
-    if(x<=0)continue;
-    stops.push({z:row.z-pad,x},{z:Math.min(row.z+pad,-half-1.25),x});
-  }
-  // Clear the near corner before turning in. A wide screen has its rack on the right.
-  stops.push({z:-half-1,x:lane});
+  const stops=[{z:start,x:x0},{z:sp.z,x:side*sp.x},{z:-half-1,x:lane}];
   if(portrait)stops.push({z:half+.26,x:lane});
-  // The outer hull has no detours into gaps between fallen boards.
-  const hull=[];
-  for(const pt of stops.sort((a,b)=>a.z-b.z||b.x-a.x)){
-    if(pt.z<start||pt.z>sp.z||hull.at(-1)?.z===pt.z)continue;
-    while(hull.length>=2){
-      const a=hull.at(-2),b=hull.at(-1);
-      if((b.x-a.x)*(pt.z-b.z)>(pt.x-b.x)*(b.z-a.z))break;
-      hull.pop();
+  // A tray-adjacent fragment leaves very little depth for the last turn.
+  const step=sp.z-(TOWER.Z+HEAP.bounds.z1)<3 ? .16 : .55;
+  const n=Math.ceil((sp.z-start)/step),dz=(sp.z-start)/n;
+  // Work in positive lane coordinates. Keep the same uniformly spaced Z knots
+  // for the empty-floor route and the outside route.
+  function path(){
+    const hull=[];
+    for(const pt of stops.sort((a,b)=>a.z-b.z||b.x-a.x)){
+      if(pt.z<start||pt.z>sp.z||hull.at(-1)?.z===pt.z)continue;
+      while(hull.length>=2){
+        const a=hull.at(-2),b=hull.at(-1);
+        if((b.x-a.x)*(pt.z-b.z)>(pt.x-b.x)*(b.z-a.z))break;
+        hull.pop();
+      }
+      hull.push(pt);
     }
-    hull.push(pt);
+    const pts=[];
+    let j=1;
+    for(let i=0;i<=n;i++){
+      const z=lerp(start,sp.z,i/n);
+      while(j<hull.length-1&&hull[j].z<z)j++;
+      const a=hull[j-1],b=hull[j];
+      pts.push(V3(lerp(a.x,b.x,(z-a.z)/(b.z-a.z)),0,z));
+    }
+    for(let pass=0;pass<5;pass++){
+      let prev=pts[0].x;
+      for(let i=1;i<n;i++){
+        const x=pts[i].x;
+        pts[i].x=(prev+2*x+pts[i+1].x)*.25;prev=x;
+      }
+    }
+    return pts;
   }
-  // Round the corners laterally only. Uniform Z spacing makes the spline's
-  // depth strictly increasing, including between its control points.
-  const n=Math.ceil((sp.z-start)/.55),pts=[];
-  let j=1;
+  // Sweep the corners of the running block, including the lean and the tumble.
+  // Limit lateral corrections on BOTH sides, even in a clear central passage.
+  const radius=Math.hypot(p.w*.5,p.h*.5,1.65)*1.12*p.sc+.08;
+  const low=new Float32Array(n+1).fill(-Infinity),high=new Float32Array(n+1).fill(Infinity);
+  let pts=path();
+  // Grow the path only around obstacles it actually meets. Check both walls
+  // again after smoothing. Cap the passes and use the outside edge as fallback.
+  const bands=[];
+  for(const [z,a] of edges){
+    const first=Math.max(0,Math.floor((z-radius-start)/dz));
+    const last=Math.min(n-1,Math.ceil((z+1+radius-start)/dz));
+    if(first>last)continue;
+    for(let k=0;k<a.length;k+=2){
+      const left=(side>0?a[k]:-a[k+1])-radius,right=(side>0?a[k+1]:-a[k])+radius;
+      bands.push({first,last,left,right,around:false});
+    }
+  }
+  for(let pass=0;pass<4;pass++){
+    let changed=false;
+    high.fill(Infinity);
+    for(const b of bands){
+      if(b.around)continue;
+      const {first,last,left,right}=b;
+      let outside=true,inside=true;
+      for(let i=first;i<=last;i++){
+        if(pts[i].x<right+.12)outside=false;
+        if(pts[i].x>left-.12)inside=false;
+      }
+      if(inside&&pass<3){
+        for(let i=first;i<=last;i++)high[i]=Math.min(high[i],left);
+        continue;
+      }
+      for(let i=first;i<=last;i++)low[i]=Math.max(low[i],right);
+      b.around=true;
+      if(outside)continue;
+      const x=right+.32;
+      stops.push({z:pts[first].z,x},{z:pts[last].z,x});
+      changed=true;
+    }
+    if(!changed)break;
+    pts=path();
+  }
   for(let i=0;i<=n;i++){
-    const z=lerp(start,sp.z,i/n);
-    while(j<hull.length-1&&hull[j].z<z)j++;
-    const a=hull[j-1],b=hull[j];
-    pts.push(V3(side*lerp(a.x,b.x,(z-a.z)/(b.z-a.z)),0,z));
+    const q=pts[i];
+    // Reserve the final approach for the rack, even if a stray shape's
+    // expanded box extends beyond the parking spot.
+    if(i<n)q.x=Math.max(q.x,low[i]+.08);
+    low[i]=Math.min(0,low[i]-q.x);high[i]=Math.max(0,high[i]-q.x);
+    q.x*=side;
   }
-  for(let pass=0;pass<5;pass++){
-    let prev=pts[0].x;
-    for(let i=1;i<n;i++){
-      const x=pts[i].x;
-      pts[i].x=(prev+2*x+pts[i+1].x)*.25;prev=x;
-    }
+  // Taper the available sideways motion before a corner, not on contact.
+  for(let i=1;i<=n;i++){
+    low[i]=Math.max(low[i],low[i-1]-dz*.64);high[i]=Math.min(high[i],high[i-1]+dz*.64);
+  }
+  for(let i=n-1;i>=0;i--){
+    low[i]=Math.max(low[i],low[i+1]-dz*.64);high[i]=Math.min(high[i],high[i+1]+dz*.64);
   }
   pts[n].copy(sp);
   const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.5);
   curve.arcLengthDivisions=Math.max(300,n*4);
+  curve.lane={side,low,high,start,dz};
   return curve;
 }
 
@@ -24554,6 +25597,7 @@ function rbFinish(){
 
 async function boot(checkpoint) {
   const H=await hRestore();const L=H.frontier;G.frontier=L;G.clock=loadClock(L);
+  hBottomLoad();
   if(H.pending)hLandPending(H.pending);
   await yieldScene();
   await setupLevel(L,true);
@@ -24579,6 +25623,7 @@ function frame(now) {
   dt=Math.min(renderer.soft?.18:.05,dt);
   if (lost || MANUAL) return;
   if (!G.paused) { while(dt>.05){tick(.05);dt-=.05} if(dt>0)tick(dt); }
+  if(!G.paused)hPumpMigration();
   if(renderer.soft&&G.paused)return;
   renderer.render(scene, camera);
 }
@@ -24591,7 +25636,8 @@ if(!viaPaper) requestAnimationFrame(frame);
 // when folded away. Keep the live scene, including undo and unfinished repairs.
 let paperStarted=false;
 const paperSession=viaPaper ? {
-  prepare(sound){
+  prepare(sound,homeLevel){
+    if(homeLevel)gameText.bind($('#worldReturn small'),'level',{level:homeLevel});
     G.paused=true;
     if(SND.on!==sound){SND.toggle();soundUI();}
     if(G.mode==='title'){
@@ -24619,6 +25665,7 @@ const paperSession=viaPaper ? {
     if(gl.isContextLost())throw new Error('WebGL context lost');
   },
   park(){
+    dismissArrival();
     if(G.hold)endDrag(G.hold.lastX,G.hold.lastY,true);
     paperParked=G.paused=true;
     cancelAnimationFrame(paperFrame);
@@ -24628,6 +25675,7 @@ const paperSession=viaPaper ? {
     if(!paperParked)return;
     if(lastStageW!==stageEl.clientWidth||lastStageH!==stageEl.clientHeight)resize();
     paperParked=G.paused=false;
+    announceWorld(G.level);
     last=performance.now();
     paperFrame=requestAnimationFrame(frame);
     SND.unlock();
@@ -24637,7 +25685,7 @@ const paperSession=viaPaper ? {
 } : null;
 
 // test hooks (harmless in production)
-window.__bp = { paper:paperSession, revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
+window.__bp = { paper:paperSession, revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks, MUD, PRINTS, WALKERS, PFLY, DRIPS, hCrown, hScanBottom, hMudDraw, hMudAdd, hLeaveStart, hBottomAfter, hWalker, hWalkerTick }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
   manual(v) { MANUAL = v; last = performance.now(); },
   advance(sec, fps = 60) { const n = Math.max(1, Math.round(sec * fps)); for (let i = 0; i < n; i++) if (!G.paused) tick(1 / fps); renderer.render(scene, camera); },
   render() { renderer.render(scene, camera); } };
