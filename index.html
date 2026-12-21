@@ -272,19 +272,8 @@ html:lang(zh){font-family:system-ui,sans-serif}
 <main>
 <header>
   <div class="brand">
-    <svg class="logo block-logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h26v13h18v29H10z" fill="#ff7a5c" stroke="#b5432c" stroke-width="3.4" stroke-linejoin="round"/><path d="M10 12h26v13h18" fill="none" stroke="#ffb59e" stroke-width="2.4" transform="translate(3 3) scale(.92)"/><circle cx="24" cy="38" r="5.4" fill="#fff"/><circle cx="39" cy="38" r="5.4" fill="#fff"/><circle cx="24.6" cy="39.2" r="2.8" fill="#2a211b"/><circle cx="39.6" cy="39.2" r="2.8" fill="#2a211b"/><path d="M26 46q6 5 12 0" stroke="#2a211b" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
-    <svg class="logo bin-logo" viewBox="0 0 64 64" role="img" data-i18n-aria-label="bin.name">
-      <defs>
-        <linearGradient id="binSteel"><stop stop-color="#87929b"/><stop offset=".27" stop-color="#e6edf0"/><stop offset=".58" stop-color="#aab6bc"/><stop offset="1" stop-color="#737e89"/></linearGradient>
-      </defs>
-      <g stroke="#524a43" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
-        <path fill="url(#binSteel)" d="M13 20h38l-3 32q-.4 5-16 5T16 52z"/>
-        <path fill="none" stroke="#6a7178" d="m22 29 1.5 19M32 30v20m10-21-1.5 19"/>
-        <path fill="#afb9bf" d="M24 15v-5q0-3 8-3t8 3v5Z"/>
-        <path fill="url(#binSteel)" d="M9 18c1-8 45-8 46 0v4q-23 4-46 0Z"/>
-        <path fill="none" stroke="#f8fbff" stroke-width="2.5" d="M15 18q7-2.6 16-2"/>
-      </g>
-    </svg>
+    <img class="logo block-logo" viewBox="0 0 64 64" aria-hidden="true" src="potato.svg" />
+    <img class="logo bin-logo" viewBox="0 0 64 64" role="img" data-i18n-aria-label="bin.name" src="kotoba.svg" />
     <h1 data-i18n="game.title">블록 퍼즐</h1>
   </div>
   <div id="levelLabel">레벨 1</div>
@@ -296,7 +285,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
   </nav>
 </header>
 <section id="stage"><canvas id="scene" tabindex="-1"></canvas><div id="fade"></div><button id="skipKiln" type="button" hidden data-i18n="bin.skip">건너뛰기</button>
-<a id="arcadeFace" href="https://aaffffffffff123-lang.github.io/arcade/" target="_top" data-i18n-aria-label="arcade" aria-label="혐규오락실">
+<a id="arcadeFace" href="https://trrestghgytcftgbcxszd.github.io/" target="_top" data-i18n-aria-label="arcade" aria-label="혐규오락실">
 <!--  <svg viewBox="0 0 48 48" aria-hidden="true">
     <path d="M24.00 2.84 C27.19 2.93 30.48 3.49 33.44 4.70 C36.39 5.91 39.79 7.65 41.72 10.08 C43.64 12.51 44.41 16.18 44.97 19.28 C45.53 22.39 45.73 25.72 45.08 28.74 C44.42 31.76 43.07 35.11 41.06 37.40 C39.05 39.69 35.87 41.15 33.03 42.47 C30.19 43.79 27.09 45.14 24.00 45.31 C20.91 45.47 17.40 44.72 14.49 43.46 C11.58 42.19 8.30 40.21 6.54 37.72 C4.78 35.22 4.45 31.57 3.93 28.51 C3.41 25.45 2.76 22.23 3.42 19.37 C4.08 16.52 6.10 13.90 7.91 11.36 C9.72 8.82 11.61 5.56 14.29 4.14 C16.97 2.72 20.81 2.75 24.00 2.84 Z" fill="#221D1F"/>
     <g stroke="#EFF1EC" stroke-width="2.2" stroke-linecap="round" fill="none">
@@ -412,20 +401,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
   <button class="primary" id="nextBtn" data-i18n="nextLevel">다음 레벨</button>
 </div></div>
 <div class="dialog open" id="titleDlg"><div class="card title-card">
-  <svg class="big-logo" viewBox="0 0 120 96" aria-hidden="true">
-    <g transform="rotate(-6 60 48)">
-      <path d="M14 22h40v18h24v40H14z" fill="#ff6a52" stroke="#b5432c" stroke-width="4" stroke-linejoin="round"/>
-      <circle cx="34" cy="56" r="7.5" fill="#fff" stroke="#2a1d15" stroke-width="2.4"/><circle cx="55" cy="56" r="7.5" fill="#fff" stroke="#2a1d15" stroke-width="2.4"/>
-      <circle cx="35" cy="57.5" r="3.6" fill="#2a1d15"/><circle cx="56" cy="57.5" r="3.6" fill="#2a1d15"/>
-      <path d="M38 67q7 6 14 0" stroke="#2a1d15" stroke-width="3" fill="none" stroke-linecap="round"/>
-    </g>
-    <g transform="rotate(8 92 56)">
-      <path d="M80 30h26v52H80z" fill="#3fa2ff" stroke="#22629e" stroke-width="4" stroke-linejoin="round"/>
-      <circle cx="88" cy="52" r="5.5" fill="#fff" stroke="#2a1d15" stroke-width="2"/><circle cx="99" cy="52" r="5.5" fill="#fff" stroke="#2a1d15" stroke-width="2"/>
-      <circle cx="88.6" cy="53" r="2.6" fill="#2a1d15"/><circle cx="99.6" cy="53" r="2.6" fill="#2a1d15"/>
-      <path d="M90 61q4 3 8 0" stroke="#2a1d15" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    </g>
-  </svg>
+  <img class="big-logo" viewBox="0 0 120 96" aria-hidden="true" src="potato.svg" />
   <h2 class="title-name" data-i18n="game.title">블록 퍼즐</h2>
   <button class="primary" id="startBtn" data-i18n="start">시작하기</button>
   <button class="secondary" id="titleReplayBtn" hidden data-i18n="replay">지난 판 다시 하기</button>
@@ -1080,14 +1056,14 @@ function buildBin() {
   BIN.steel = steel; BIN.steelLid = steelLid;
   // outer shell
   const outer = [V3(0.0, 0.0), V3(0.95, 0.0), V3(0.985, 0.04), V3(Ro - 0.01, H - 0.06), V3(Ro, H - 0.02), V3(Ro - 0.005, H)].map(v => new THREE.Vector2(v.x, v.y));
-  const shell = new THREE.Mesh(new THREE.LatheGeometry(outer, 72), steel); BIN.body.add(shell);
+  const shell = new THREE.Mesh(new THREE.LatheGeometry(outer, 72), steel); /*BIN.body.add(shell);*/
   // inner wall: drawn from both sides so the far wall is never see-through when the lid is up
   const inn = []; for (let i = 0; i <= 10; i++) { const y = lerp(H, BIN.floorY, i / 10); inn.push(new THREE.Vector2(lerp(Ri, 0.93, i / 10), y)); }
   const ig = new THREE.LatheGeometry(inn, 72); const ic = []; const ip = ig.attributes.position; const cc = new THREE.Color();
   for (let i = 0; i < ip.count; i++) { const t = clamp((ip.getY(i) - BIN.floorY) / (H - BIN.floorY)); const k = Math.pow(t, 0.7); cc.setRGB(lerp(0.24, 0.68, k), lerp(0.25, 0.71, k), lerp(0.26, 0.74, k)); ic.push(cc.r, cc.g, cc.b); }
   ig.setAttribute('color', new THREE.Float32BufferAttribute(ic, 3));
   const inner = new THREE.Mesh(ig, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.45, envMap: ENV, envMapIntensity: 0.35, side: THREE.DoubleSide }));
-  BIN.innerMat = inner.material; BIN.body.add(inner);
+  BIN.innerMat = inner.material; /*BIN.body.add(inner);*/
   const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.93, 48), new THREE.MeshStandardMaterial({ color: 0x2e3337, roughness: 0.7 }));
   bottom.rotation.x = -Math.PI / 2; bottom.position.y = BIN.floorY + 0.001; BIN.body.add(bottom);
   // what has rotted down: a murky layer on the floor
@@ -1107,10 +1083,10 @@ function buildBin() {
   BIN.lidPivot.position.set(0, H + 0.012, -Ro + 0.02); BIN.body.add(BIN.lidPivot);
   const lid = new THREE.Group(); lid.position.z = Ro - 0.02; BIN.lidPivot.add(lid);
   const dome = [new THREE.Vector2(Ro + 0.035, -0.07)]; for (let i = 12; i >= 0; i--) { const a = i / 12; dome.push(new THREE.Vector2(Math.max(0.0001, Math.sin(a * Math.PI / 2) * (Ro + 0.035)), 0.24 * Math.cos(a * Math.PI / 2) + 0.03)); }
-  const domeMesh = new THREE.Mesh(new THREE.LatheGeometry(dome, 72), steelLid); lid.add(domeMesh);
+  const domeMesh = new THREE.Mesh(new THREE.LatheGeometry(dome, 72), steelLid); /*lid.add(domeMesh);*/
   const under = new THREE.Mesh(new THREE.CircleGeometry(Ro + 0.02, 48), new THREE.MeshStandardMaterial({ color: 0x9aa4ab, roughness: 0.55, side: THREE.DoubleSide }));
-  under.rotation.x = Math.PI / 2; under.position.y = -0.05; lid.add(under);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(Ro + 0.045, Ro + 0.045, 0.085, 72, 1, true), plastic); band.position.y = -0.025; lid.add(band);
+  under.rotation.x = Math.PI / 2; under.position.y = -0.05; /*lid.add(under);;*/
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(Ro + 0.045, Ro + 0.045, 0.085, 72, 1, true), plastic); band.position.y = -0.025; lid.add(band)
   // sensor window + LED on the front of the lid band
   const win = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.075, 0.05), new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.15, metalness: 0.5, envMap: ENV }));
   win.position.set(0, -0.025, Ro + 0.05); lid.add(win); BIN.winMat = win.material;
@@ -4397,10 +4373,11 @@ function performCut(p, seam) {
   F.srcW = p.w; F.srcH = p.h; F.color = p.color; F.gapBase = SP ? SP.st.rigid : 0; F.tiltBase = SP ? SP.st.tilt : 0;
   const rootW = p.m.root.position.clone(), sc = p.sc, faces = SP && SP.faces ? SP.faces : tornFaces(p.face, parts, p.w, p.h);
   const out = parts.map((pt, i) => {
-    const q = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: p.color, block: p.block, isPart: true, canCut: andor(p.extras.golden,true,false), hasFace: andor(p.extras.golden,true,!!(faces[i] && faces[i].feats)), faceSpec: andor(p.extras.golden,null,faces[i] || null), faceMain: i === faces.main, side: pt.side, x0: pt.x0, y0: pt.y0, cut: { axis: seam.axis, k: seam.k, srcCells: p.cells, srcW: p.w, srcH: p.h, idx: i, texSeed: p.texSeed }, cutAt: G.time, drips: sl[i].drips, spurts: sl[i].spurts, texSeed: p.texSeed, seed: p.seed + i * 1.7, extras: p.extras });
-    buildModel(q, { geo: sl[i].geo, topTex: p.m.topTex, rest: SP ? SP.halves[i].rest : null }); if (SP) tornRide(q, SP, SP.halves[i]);
+    const q = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: p.color, block: p.block, isPart: true, canCut: andor(p.extras.golden,true,false), hasFace: andor(p.extras.golden,true,!!(faces[i] && faces[i].feats)), faceSpec: andor(p.extras.golden,null,faces[i] || null), faceMain: i === faces.main, side: pt.side, x0: pt.x0, y0: pt.y0, cut: andor(p.extras.golden,null,{ axis: seam.axis, k: seam.k, srcCells: p.cells, srcW: p.w, srcH: p.h, idx: i, texSeed: p.texSeed }), cutAt: G.time, drips: sl[i].drips, spurts: sl[i].spurts, texSeed: p.texSeed, seed: p.seed + i * 1.7, extras: p.extras });
+    buildModel(q, andor(p.extras.golden,null,{ geo: sl[i].geo, topTex: p.m.topTex, rest: SP ? SP.halves[i].rest : null })); if (!p.extras.golden) {
+	if (SP) tornRide(q, SP, SP.halves[i]);
     if (sl[i].spurts.length) addStubs(q, sl[i].spurts.slice(0, 2));
-    if (SP) splitGive(F, i, q); else tornRim(q, pt, p, seam.axis, seam.k, sl[i].loops, F.style);
+    if (SP) splitGive(F, i, q); else tornRim(q, pt, p, seam.axis, seam.k, sl[i].loops, F.style);}
     q.sc = sc; q.heading = 0;
     const ox = (pt.x0 + pt.w / 2 - p.w / 2) * sc, oz = (pt.y0 + pt.h / 2 - p.h / 2) * sc;
     q.wp.set(p.wp.x + ox, p.wp.y || 0, p.wp.z + oz);
@@ -4494,7 +4471,7 @@ function updateBin(dt) {
   const aw = 14, az = 0.35; const wa = -aw * aw * BIN.wobble - 2 * az * aw * BIN.wobbleV; BIN.wobbleV += wa * dt; BIN.wobble += BIN.wobbleV * dt;
   BIN.body.rotation.x = BIN.wobble; BIN.body.rotation.z = BIN.wobble * 0.6 * Math.sin(BIN.wobAxis);
   BIN.body.scale.set(1 + BIN.wobble * 0.3, 1 - Math.abs(BIN.wobble) * 0.6, 1 + BIN.wobble * 0.3);
-  const visible = BIN.open > 0.02 || !!G.dropping;
+  const visible = BIN.open > 0.02 || !!G.dropping || true;
   BIN.pile.visible = visible;
   if (visible) { for (const it of BINS.items) animateBinItem(it, dt); if (G.mode === 'dispose' || G.mode === 'cleared') { BINS.whimperT -= dt; if (BINS.whimperT <= 0) { BINS.whimperT = rand(1.2, 2.6); const al = BINS.items.filter(it => it.p.hasFace && binAge(it) <= 2); if (al.length) SND.whimper && SND.whimper(al[(Math.random() * al.length) | 0].p, 0.7); } } }
   updateFlies(dt, visible);
