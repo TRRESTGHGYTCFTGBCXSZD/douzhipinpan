@@ -233,6 +233,39 @@ html:lang(zh){font-family:system-ui,sans-serif}
 @media (max-width:319px){ .brand h1{display:none} }
 #titleDlg .card,#pauseDlg .card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
 @media(max-height:500px){#skipKiln{right:10px;bottom:9px}}
+/* A lifted page belongs to the stage, safely below the pause & sound controls. */
+#fold{position:absolute;z-index:5;right:0;top:0;padding:0;margin:0;display:block;width:clamp(142px,39vw,178px);
+  aspect-ratio:174/133;background:transparent;border:0;border-radius:0;box-shadow:none;
+  transform-origin:100% 0;clip-path:polygon(0 0,100% 0,100% 100%,79% 84%,33% 84%,25% 79%);
+  cursor:pointer;touch-action:none;transition:transform .42s cubic-bezier(.24,.76,.15,1);
+  transform:scale(.42);color:#183934;text-align:center;overflow:visible}
+#fold[hidden]{display:none}
+#fold svg{display:block;width:100%;height:auto;overflow:visible;pointer-events:none}
+#fold span{position:absolute;top:7%;right:9%;width:59%;font-size:clamp(14px,3.8vw,17px);line-height:1.12;font-weight:900;letter-spacing:-.035em;
+ text-shadow:0 1px 0 #fff9;opacity:0;transition:opacity .14s;pointer-events:none;white-space:nowrap}
+#fold .foldArrow{opacity:1;transition:opacity .12s}
+#fold.open,#fold:focus-visible{transform:scale(1)}
+#fold.open span,#fold:focus-visible span{opacity:1;transition-delay:.14s}
+#fold.open .foldArrow,#fold:focus-visible .foldArrow{opacity:0}
+#fold.open #peek{animation:paperLook .65s .16s both}
+#fold:focus-visible{filter:brightness(1.1);text-decoration:underline}
+#fold.arrive{animation:pageLift .71s cubic-bezier(.24,.73,.17,1) both}
+@keyframes pageLift{0%{transform:scale(.02,.02)}45%{transform:scale(.72,.57)}79%{transform:scale(1.015,1.045)}100%{transform:scale(1)}}
+@keyframes paperLook{0%,27%{transform:translate(7px,28px)}78%{transform:translate(-1px,-3px)}100%{transform:none}}
+#fold.pulling{animation:pullEdge .52s ease-in-out infinite alternate}
+@keyframes pullEdge{from{transform:scale(1)}to{transform:scale(1.13,1.09)}}
+#otherWorld{position:fixed;inset:0;z-index:35;touch-action:none;overflow:hidden;pointer-events:none;opacity:0}
+#otherWorld[hidden]{display:none}
+#otherWorld.showing{opacity:1}
+#otherWorld.ready{pointer-events:auto}
+#otherWorld iframe{position:absolute;width:100%;height:100%;inset:0;border:0;display:block}
+#leafEdge{position:fixed;left:0;top:0;z-index:36;pointer-events:none;transform-origin:0 0;will-change:transform}
+#leafEdge::before{content:"";position:absolute;bottom:100%;left:-50%;width:100%;height:3px;
+  background:#fff6df;box-shadow:0 5px 17px #49280961,0 1px 4px #45260870}
+#leafEdge svg{position:absolute;display:block;bottom:100%;left:0;will-change:transform;transform-origin:50% 100%}
+@media (prefers-reduced-motion:reduce){
+ #fold,#fold.open #peek,#fold.arrive,#fold.pulling{transition:none;animation:none}
+}
 </style>
 </head>
 <body>
@@ -272,7 +305,46 @@ html:lang(zh){font-family:system-ui,sans-serif}
     <g fill="#EFF1EC"><ellipse cx="18.1" cy="25.2" rx="2" ry="2.3"/><ellipse cx="29.9" cy="25.2" rx="2" ry="2.3"/></g>
     <path d="M19.9 32.3a4.6 4.6 0 0 0 8.2 0" fill="none" stroke="#EFF1EC" stroke-width="2.3" stroke-linecap="round"/>
   </svg>-->
-</a></section>
+</a>
+<button id="fold" type="button" data-i18n-aria-label="paper.go" hidden>
+ <svg viewBox="0 0 174 133" focusable="false" aria-hidden="true">
+  <defs>
+    <linearGradient id="under" x2=".22" y2="1"><stop stop-color="#8bdbf8"/><stop offset=".65" stop-color="#e3fdff"/><stop offset="1" stop-color="#fffad4"/></linearGradient>
+    <linearGradient id="backside" gradientUnits="userSpaceOnUse" x1="94" y1="55" x2="59" y2="103">
+      <stop stop-color="#ab754a"/><stop offset=".13" stop-color="#e7be8a"/><stop offset=".31" stop-color="#ffedcc"/><stop offset=".56" stop-color="#fffbec"/><stop offset=".8" stop-color="#f7dfb8"/><stop offset="1" stop-color="#d3a574"/>
+    </linearGradient>
+    <linearGradient id="crease" gradientUnits="userSpaceOnUse" x1="96" y1="58" x2="118" y2="28"><stop stop-color="#544227" stop-opacity=".55"/><stop offset="1" stop-color="#2d472e" stop-opacity="0"/></linearGradient>
+    <clipPath id="horizon"><path d="M7 0H174V124Q161 92 92 61T7 0"/></clipPath>
+  </defs>
+  <g clip-path="url(#horizon)">
+    <rect width="174" height="124" fill="url(#under)"/>
+    <circle cx="173" cy="0" r="25" fill="#fff5ab" opacity=".4"/>
+    <circle cx="173" cy="0" r="18" fill="#ffe174" stroke="#fff7ce" stroke-width="2"/>
+    <path fill="#fff" d="M61 37a11 11 0 0 1 14-9a14 14 0 0 1 25 4a10 10 0 0 1 13 7H60Z M148 44a10 10 0 0 1 13-8a12 12 0 0 1 15-6v14Z"/>
+    <path fill="#a3db74" d="M51 66Q75 37 109 53T174 51V122H51Z"/>
+    <path fill="#51b56b" d="M83 85Q129 48 174 66V128H83Z"/>
+    <g id="peek">
+     <g transform="rotate(10 141 63)" stroke="#763f32" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M131 66q-13-3-14-14" fill="none" stroke="#bf477c" stroke-width="4"/>
+      <circle cx="117" cy="51" r="3.5" fill="#ff9cbb" stroke="#be4474" stroke-width="1.5"/>
+      <path d="M126 52Q130 42 142 47Q154 41 157 49L158 71L152 76L124 73Z" fill="#e95495" stroke="#bc3d77" stroke-width="1.3"/>
+      <path d="M126 52Q130 42 142 47Q151 43 154 50L154 69Q143 73 123 69Z" fill="#ff87b7" stroke="none"/>
+      <path d="M129 50Q133 46 138 49" fill="none" stroke="#ffcfdb" stroke-width="2"/>
+      <g fill="white" stroke-width="1.6"><ellipse cx="133" cy="55" rx="4.8" ry="5.6"/><ellipse cx="146" cy="55" rx="4.8" ry="5.6"/></g>
+      <g fill="#492d26" stroke="none"><circle cx="131.6" cy="56.4" r="2.65"/><circle cx="144.6" cy="56.4" r="2.65"/></g>
+      <path d="M135 62Q139 63 144 62Q139 71 135 62Z" fill="#a53545" stroke-width="1.7"/>
+     </g>
+    </g>
+    <path d="M0 0H174V125H0Z" fill="url(#crease)"/>
+  </g>
+  <path d="M7 0Q27 5 38 49L55 99Q58 105 66 102Q139 85 174 124Q145 91 89 62Q27 28 7 0" fill="#41240f" opacity=".25" transform="translate(-2 4)"/>
+  <path d="M7 0C26 4 31 36 54 94Q56 100 62 98C112 81 151 94 174 124Q160 93 92 61T7 0" fill="url(#backside)" stroke="#674228" stroke-opacity=".32" stroke-width=".9"/>
+  <path d="M7 0C24 5 35 51 55 93Q57 98 62 96Q133 74 172 121" fill="none" stroke="#fff8df" stroke-width="1.9" opacity=".8"/>
+  <path class="foldArrow" d="M109 45L136 18M115 18h21v21" fill="none" stroke="#305849" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+ </svg>
+ <span data-i18n="paper.go"></span>
+</button>
+</section>
 <footer>
   <div class="hint-slot">
     <span id="hint" role="status"></span>
@@ -288,6 +360,27 @@ html:lang(zh){font-family:system-ui,sans-serif}
   </div>
 </footer>
 </main>
+<section id="otherWorld" hidden inert></section>
+<div id="leafEdge" aria-hidden="true" hidden>
+  <svg viewBox="0 0 600 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="bend" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#e6bf89"/><stop offset=".045" stop-color="#fff8de"/><stop offset=".38" stop-color="#fffdf0"/>
+        <stop offset=".72" stop-color="#ffedcb"/><stop offset=".93" stop-color="#cd9459"/><stop offset=".998" stop-color="#99663f"/>
+      </linearGradient>
+      <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
+        <stop stop-color="#83603e" stop-opacity=".58"/><stop offset=".45" stop-color="#fffdf7" stop-opacity="0"/>
+        <stop offset=".85" stop-color="#b3732f" stop-opacity=".12"/><stop offset="1" stop-color="#66432d" stop-opacity=".52"/>
+      </linearGradient>
+      <path id="pageWing" d="M0 160 C121 159 204 84 287 12 Q298 2 309 11 C394 90 478 158 600 160 Z"/>
+    </defs>
+    <use href="#pageWing" fill="#4b473d" opacity=".10" transform="translate(0 -9)"/>
+    <use href="#pageWing" fill="#443323" opacity=".18" transform="translate(0 -4)"/>
+    <use href="#pageWing" fill="url(#bend)" stroke="#704826" stroke-opacity=".33" stroke-width="1.4"/>
+    <use href="#pageWing" fill="url(#shade)"/>
+    <path d="M142 125 Q213 88 288 14 Q298 5 308 13 Q369 70 413 96" stroke="#fffdf1" stroke-width="2" fill="none" opacity=".87"/>
+  </svg>
+</div>
 <div class="dialog" id="pauseDlg"><div class="card">
   <p class="sub" id="pauseSub">레벨 1</p><h2 data-i18n="pause">일시정지</h2>
   <button class="primary" id="resumeBtn" data-i18n="resume">계속하기</button>
@@ -367,6 +460,15 @@ html:lang(zh){font-family:system-ui,sans-serif}
 <script src="game-i18n.js?v=2"></script>
 <script src="messages.js?v=17"></script>
 <script>
+const paperText={
+  ko:['유토피아로','본편으로 돌아가기','문이 열리지 않아요. 다시 시도해 주세요.'],
+  en:['To Utopia','Back to the puzzle','Could not open Utopia. Please try again.'],
+  ja:['ユートピアへ','本編に戻る','ユートピアを開けませんでした。もう一度お試しください。'],
+  'zh-Hans':['前往乌托邦','回到本篇','无法进入乌托邦，请重试。'],
+  'zh-Hant':['前往烏托邦','回到本篇','無法進入烏托邦，請再試一次。']
+};
+for(const [l,[go,back,failed]] of Object.entries(paperText))
+  Object.assign(blockPuzzleMessages[l],{'paper.go':go,'paper.back':back,'paper.failed':failed});
 const gameText = createGameI18n({
   messages: blockPuzzleMessages,
   fallback: 'ko',
@@ -2826,6 +2928,7 @@ function discardCast(cast) {
   cast.grid?.dispose();
 }
 function setupLevel(L, cast = null) {
+  PaperDoor.reset();
   clearPieces(); clearPuddles();
   G.level = L;
   cast = cast || createLevelCast(L);
@@ -3132,6 +3235,10 @@ function animatePiece(p, dt) {
     else if(n===2) {rz+=Math.sin(t*2.3+p.seed)*0.027;armMode='droop';}
     else if(n===1 && Math.sin(t+p.seed)>0.72)armMode='clutch';
   }
+  if(p.state==='rack' && G.mode==='dispose') {
+    const glance=PaperDoor.notice(p);
+    if(glance>0){rx-=.13*glance;rz-=.095*glance;sy+=.13*glance;if(!p.isPart)armMode='half';}
+  }
   if (p.armHide) armMode = 'hide';
   const PIN = p.state === 'cutfx' && G.cut && G.cut.fx && G.cut.fx.p === p && !G.cut.fx.parts ? G.cut.fx.pin : null; // held in the scissors: it can only rock about where they bite
   if (PIN) { rx *= 0.6; rz *= 0.6; }
@@ -3334,6 +3441,8 @@ function endDrag(cx, cy, cancelled) {
     if (G.mode === 'dispose' && !p.pos) { startDrop(p); return; }
     say('hint.fillFirst', true); SND.nope && SND.nope(); setLockBlink(); returnHome(p, h); return;
   }
+  // Cancellations and genuine bin drops have already returned above.
+  PaperDoor.tryDrop(p,h);
   if (h.cand && G.mode === 'play') { putDown(p, h.cand, h); return; }
   if (h.overBoard && G.mode === 'play') { if (warned) { say('rescue.broken', true); defectBump(); } else say('hint.adjust', true); SND.nope && SND.nope(); returnHome(p, h); return; }
   if (h.from && G.mode === 'play') { removeFromBoard(p, false, h); return; }
@@ -7596,6 +7705,12 @@ const SND = (() => {
 
   const api = {
     unlock, init, music: MUSIC, pumpBinAudio,
+    paper(){
+      if(!ready())return;
+      const t=now();
+      noise(t,.033,.21,.086,'bandpass',960,4100,.86,{pan:.46,wet:.015});
+      noise(t+.13,.012,.17,.063,'bandpass',3300,1340,1.3,{pan:.64,wet:.015});
+    },
     get on() { return on; },
     get screamReady() { return !!SCREAM.buf; },
     toggle() {
@@ -8303,7 +8418,7 @@ $('#arcadeFace').addEventListener('click', () => {
   if (G.mode === 'title') { f.target = '_top'; f.removeAttribute('rel'); } else { f.target = '_blank'; f.rel = 'noopener'; }
 });
 $('#nextBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); nextLevel(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#pickDlg').classList.contains('open')) closePicker(); else if (G.paused) resumeGame(); else pauseGame(); } });
+document.addEventListener('keydown', e => { if (PaperDoor.inside) { if(e.key==='Escape') PaperDoor.out(); return; } if (e.key === 'Escape') { if ($('#pickDlg').classList.contains('open')) closePicker(); else if (G.paused) resumeGame(); else pauseGame(); } });
 
 function readRecord(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 // localStorage can acknowledge a write before the browser flushes it to disk.
@@ -8359,6 +8474,7 @@ $('#startBtn').addEventListener('click', startGame);
 // back button stays inside the app
 try { history.pushState({ bp: 1 }, ''); } catch (e) { }
 window.addEventListener('popstate', () => {
+  if(PaperDoor.inside){try{history.pushState({bp:1},'')}catch{} PaperDoor.out();return;}
   try { history.pushState({ bp: 1 }, ''); } catch (e) { }
   if (G.mode === 'title') { if ($('#pickDlg').classList.contains('open')) closePicker(); return; }
   if ($('#pickDlg').classList.contains('open')) closePicker();
@@ -8542,6 +8658,214 @@ document.addEventListener('visibilitychange', () => {
 });
 new ResizeObserver(() => resize()).observe(stageEl);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+/* Keep the board and its undo history mounted across both sides of the page. */
+const PaperDoor = (() => {
+  const fold=$('#fold'), main=document.querySelector('main'), world=$('#otherWorld'), edge=$('#leafEdge');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const key='bp.utopia.fold', minimum=3;
+  let found=false, liftAt=0, bigUntil=0, watching=null, gaze=null, tipTime=0;
+  let inside=false, closing=false, film=null, wait=0, finger=null, stepId=0;
+  try { found=localStorage.getItem(key)==='1'; } catch {}
+  const eligible=()=>G.level>=minimum && !G.rescue && !BINW?.entering && !BINW?.exiting &&
+     !G.paused && !G.cut && !G.restartQueued && !G.restartSweep && !G.hold && !G.dropping &&
+     (G.mode==='play'||G.mode==='dispose') && !inside && !lost;
+  function tryDrop(p,h) {
+    if (!eligible() || G.mode!=='dispose' || !isFull() || h.from || p.pos || p.discarded || p.state!=='held') return;
+    // The game deliberately clears h.overBoard on a full tray. Inspect the
+    // actual held tiles instead, including the touch lift and off-centre grip.
+    let hits=0;
+    for (const [x,z] of p.cells) {
+      const a=p.wp.x+(x+.5-p.w/2)*p.sc, b=p.wp.z+(z+.5-p.h/2)*p.sc;
+      if (Math.abs(a)<INSET/2 && Math.abs(b)<INSET/2) hits++;
+    }
+    if (!hits || (hits*2<p.cells.length && !overBoardXZ(p.wp.x,p.wp.z))) return;
+    if (!found) {
+      found=true; try { localStorage.setItem(key,'1'); } catch {}
+    }
+    watching=p; liftAt=G.time+.53; bigUntil=liftAt+6.5; tipTime=0;
+    fold.hidden=true; fold.classList.remove('open','arrive');
+  }
+  function reset() {
+    liftAt=bigUntil=tipTime=0; watching=gaze=finger=null;
+    fold.hidden=true; fold.classList.remove('arrive','open');
+  }
+  function update(){
+    if(!found || inside) return;
+    if(watching && (G.time>liftAt+2.8 || G.mode!=='dispose' || watching.discarded || !G.pieces.includes(watching))) watching=gaze=null;
+    const visible=eligible() && G.time>=liftAt;
+    if(!visible){ if(!fold.hidden)fold.hidden=true; return; }
+    if(fold.hidden){fold.hidden=false;hintPage();}
+    if(liftAt && !tipTime){
+      tipTime=G.time;
+      fold.classList.add('arrive'); SND.paper();
+    }
+    if(tipTime && G.time>tipTime+.8) fold.classList.remove('arrive');
+    const open=G.time<bigUntil || !!finger;
+    if(fold.classList.contains('open')!==open)fold.classList.toggle('open',open);
+  }
+  function notice(p){
+    if(p!==watching || G.mode!=='dispose' || p.state!=='rack' || G.time>liftAt+2.8 || G.hold) return 0;
+    if(!gaze) {
+      const r=stageEl.getBoundingClientRect();
+      gaze=planeHit(r.right-24,r.top+20,.35) || V3(4,0,-6);
+    }
+    p.look=gaze;
+    if(!p.isPart && p.hasFace)setMood(p,'hope',.16);
+    return Math.sin(Math.PI*clamp((G.time-liftAt+.17)/2.5));
+  }
+  // Leave the current board on screen until the next board has actually drawn.
+  const destination='utopia.html?v=5&via=corner';
+  let hinted=false, turning=null, hush=0;
+  function hintPage(){
+    if(hinted || navigator.connection?.saveData)return;
+    hinted=true;
+    const link=document.createElement('link');
+    link.rel='prefetch';link.href=destination;link.as='document';link.referrerPolicy='no-referrer';
+    document.head.append(link);
+  }
+  function turn(open,done){
+    const id=++stepId;
+    const finish=()=>{
+      if(stepId!==id)return;
+      edge.hidden=true;
+      world.classList.toggle('showing',open);world.hidden=!open;
+      turning?.forEach(a=>a.cancel());turning=null;
+      done();
+    };
+    if(!open && turning){
+      for(const a of turning)a.reverse();
+      turning[0].onfinish=finish;
+      return;
+    }
+    if(reduced.matches || !edge.animate){finish();return;}
+    const W=innerWidth,H=innerHeight,top=stageEl.getBoundingClientRect().top;
+    const roll=edge.firstElementChild;
+    const size=Math.min(W,H), thick=Math.min(235,size*.42);
+    const span=Math.ceil((W+H)*Math.SQRT1_2),half=Math.ceil(Math.max(W+top,H)*Math.SQRT1_2)+20;
+    const w0=Math.max(142,Math.min(178,W*.39));
+    const last=W+H+Math.SQRT2*(thick*.36+28);
+    edge.style.width=2*half+'px';edge.style.height=(span+thick+60)+'px';
+    roll.style.width=span*1.48+'px';roll.style.height=thick+'px';
+    // The edge and the visible part of the real board follow the same diagonal.
+    const motion=[],paper=[],reveal=[];
+    for(const [t,d,y,h] of [[0,w0*.89,top,.38*w0/thick],[.24,last*.161,top*.28,.78],[.52,last*.49,0,1],[.82,last*.9,0,.67],[1,last,0,.32]]){
+      motion.push({offset:t,transform:'translate3d('+(W-.5*d)+'px,'+(y+.5*d)+'px,0) rotate(45deg)'});
+      paper.push({offset:t,transform:'translateX(-50%) scale('+Math.min(1,(d*1.54)/(span*1.48))+','+(-h)+')'});
+      reveal.push({offset:t,clipPath:'polygon('+(W-d-y)+'px 0px,100% 0px,100% '+(d+y)+'px)'});
+    }
+    const timing={duration:open?950:490,fill:'both',direction:open?'normal':'reverse',easing:'cubic-bezier(.33,.19,.64,.97)'};
+    edge.hidden=false;world.classList.add('showing');
+    turning=[edge.animate(motion,timing),roll.animate(paper,timing),world.animate(reveal,timing)];
+    turning[0].onfinish=finish;
+  }
+  function syncLanguage(from,to){
+    const value=from.querySelector('[data-language-select]')?.value;
+    const target=to.querySelector('[data-language-select]');
+    if(value && target && value!==target.value){
+      target.value=value;target.dispatchEvent(new to.defaultView.Event('change',{bubbles:true}));
+    }
+  }
+  function restore(error){
+    world.hidden=true;world.classList.remove('showing','ready');
+    fold.classList.remove('pulling');main.inert=false;inside=closing=false;
+    G.paused=false;last=performance.now();resize();bigUntil=G.time+1.35;watching=gaze=null;
+    if(document.hidden)pauseGame();else {SND.unlock();if(!error)SND.paper();}
+    update();
+    if(error)say('paper.failed',true,3.2);
+  }
+  function out(){
+    if(!inside || closing)return;
+    closing=true;clearTimeout(wait);clearTimeout(hush);
+    world.inert=true;world.classList.remove('ready');
+    const child=film?.contentDocument?.defaultView?.__bp;
+    if(child?.paper){
+      child.paper.park();
+      if(child.SND.on!==SND.on){SND.toggle();soundUI();}
+      syncLanguage(film.contentDocument,document);
+    } else if(film){film.remove();film=null;}
+    if(world.classList.contains('showing'))turn(false,()=>restore(false));
+    else restore(false);
+  }
+  function failed(frame){
+    if(film!==frame || closing)return;
+    clearTimeout(wait);clearTimeout(hush);
+    film=null;frame.remove();
+    if(inside)restore(true);
+  }
+  async function connected(frame){
+    if(film!==frame || closing || !inside)return;
+    try{
+      const id=stepId,w=frame.contentWindow,doc=frame.contentDocument;
+      const current=()=>id===stepId && film===frame && !closing && inside;
+      clearTimeout(wait);
+      wait=setTimeout(()=>{if(current())failed(frame);},20000);
+      await w.utopiaReady;
+      if(!current())return;
+      const game=w.__bp;
+      if(!game?.paper || !game.revolt){failed(frame);return;}
+      const card=doc.querySelector('#pauseDlg .card');
+      if(!card.querySelector('.returnToPuzzle')){
+        const btn=doc.createElement('button');
+        btn.type='button';btn.className='secondary returnToPuzzle';btn.addEventListener('click',out);
+        card.querySelector('.language-setting')?.before(btn);
+        if(!btn.parentNode)card.append(btn);
+        const lang=()=>{btn.textContent=(paperText[doc.documentElement.lang]||paperText.ko)[1]};
+        lang();doc.addEventListener('change',lang);
+        w.addEventListener('keydown',e=>{
+          if(e.key==='Escape'&&doc.querySelector('#pauseDlg.open')){e.stopImmediatePropagation();out();}
+        },true);
+      }
+      syncLanguage(document,doc);
+      game.paper.prepare(SND.on);
+      await game.paper.presented();
+      if(!current())return;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(id!==stepId || film!==frame || closing || !inside)return;
+        clearTimeout(wait);
+        fold.hidden=true;fold.classList.remove('pulling');
+        const play=()=>{
+          clearTimeout(hush);SND.suspend();
+          world.inert=false;world.classList.add('ready');frame.focus();
+          game.paper.play();
+        };
+        if(world.classList.contains('showing'))play();else turn(true,play);
+      }));
+    }catch(err){if(film===frame && inside && !closing)failed(frame);}
+  }
+  function enter(){
+    if(!found || !eligible() || fold.hidden)return;
+    ++stepId;finger=null;inside=true;G.paused=true;main.inert=true;
+    if($('#hint').classList.contains('flash'))say();
+    fold.classList.remove('arrive');fold.classList.add('open','pulling');
+    SND.paper();hush=setTimeout(()=>SND.suspend(),335);
+    world.inert=true;world.hidden=false;
+    if(film){connected(film);return;}
+    const frame=film=document.createElement('iframe');
+    frame.title='Block Puzzle UTOPIA';frame.allow='autoplay';frame.referrerPolicy='no-referrer';
+    frame.src=destination;
+    frame.addEventListener('load',()=>connected(frame));
+    frame.addEventListener('error',()=>failed(frame));
+    wait=setTimeout(()=>failed(frame),20000);
+    world.append(frame);
+  }
+  fold.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')bigUntil=G.time+3});
+  fold.addEventListener('pointerdown',e=>{
+    if(!eligible()||e.button!==0||finger)return;
+    finger={x:e.clientX,y:e.clientY,id:e.pointerId};
+    fold.setPointerCapture(e.pointerId);
+  });
+  fold.addEventListener('pointerup',e=>{
+    if(!finger||e.pointerId!==finger.id)return;
+    const dx=finger.x-e.clientX,dy=e.clientY-finger.y;
+    finger=null;
+    if(Math.hypot(dx,dy)<14 || (dx+dy>22 && dx>-12 && dy>-12)) enter();
+  });
+  fold.addEventListener('pointercancel',()=>{finger=null});
+  fold.addEventListener('lostpointercapture',()=>{finger=null});
+  fold.addEventListener('click',e=>{if(e.detail===0)enter()});
+  return {tryDrop,update,reset,notice,out,get inside(){return inside}};
+})();
+
 function boot(checkpoint) {
   let bin = readRecord('bp.bin'), tower = readRecord('bp.tower'), L = loadLevel();
   clearClock = bin?.clearClock || 0;
@@ -8565,13 +8889,14 @@ let last = performance.now(), MANUAL = false;
 function tick(dt) {
   if (G.mode !== 'title') updateGame(dt); else { G.time += dt; updateBin(dt); updateParticles(dt); }
   if (binStage) updateKiln(dt);
+  PaperDoor.update();
   updateCam(dt);
   if (sayTimer > 0) { sayTimer -= dt; if (sayTimer <= 0) say(); }
 }
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now; if (!(dt > 0)) dt = 0; if (dt > 0.05) dt = 0.05;
-  if (lost || MANUAL) return;
+  if (lost || MANUAL || PaperDoor.inside) return;
   if (!G.paused) tick(dt);
   renderer.render(scene, camera);
 }
