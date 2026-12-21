@@ -408,6 +408,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
 </div></div>
 <div class="dialog" id="clearDlg"><div class="card">
   <p class="sub" id="clearSub">레벨 1</p><h2 data-i18n="levelClear">레벨 클리어</h2>
+  <button class="primary" id="skiptofrontier" data-i18n="nextLevel">다음 레벨</button>
   <button class="primary" id="nextBtn" data-i18n="nextLevel">다음 레벨</button>
 </div></div>
 <div class="dialog open" id="titleDlg"><div class="card title-card">
@@ -4863,12 +4864,15 @@ function leaveBeat() {
 function showClear() {
   G.clearShown = true;
   if (!G.picture.saved) gameText.bind($('#clearSub'), 'saveUnconfirmed', { level: G.level });
-  gameText.bind($('#nextBtn'), G.replay ? 'continueLevel' : 'nextLevel', { level: G.frontier });
+  $('#skiptofrontier').hidden = !G.replay
+  gameText.bind($('#skiptofrontier'), 'continueLevel', { level: G.frontier });
+  gameText.bind($('#nextBtn'), 'nextLevel', { level: G.frontier });
   $('#clearDlg').classList.add('open'); SND.fanfare && SND.fanfare();
   sparkBurst(V3(0, BOARD.surf, 0), 18, INSET / 2, 0.55);
 }
-function nextLevel() {
+function nextLevel(which) {
   if (!G.picture || G.lift) return;
+  if (which) G.nextlevel = which; else G.nextlevel = G.replay && G.frontier || G.level + 1;
   $('#clearDlg').classList.remove('open');
   G.mode = 'lift'; G.modeT = 0; document.body.classList.add('cinema');
   const cs = BOARD.cs, layer = new THREE.Group(); scene.add(layer);
@@ -4923,7 +4927,7 @@ function settleLift() { // restart pressed while the picture is still on its way
 function finishLift() {
   const cast = G.lift.cast;
   G.lift = null;
-  const L = G.replay ? G.frontier : G.level + 1; // a replayed level goes back to where the player had got to
+  const L = G.nextlevel; // a replayed level goes back to where the player had got to
   G.replay = false;
   setupLevel(L, cast);
   startIntro('tower');
@@ -8370,7 +8374,7 @@ function openPicker(from) {
   if (G.frontier <= 1) return;
   pickFrom = from;
   const grid = $('#levelGrid'); grid.textContent = '';
-  for (let L = 1; L < G.frontier; L++) {
+  for (let L = 1; L <= G.frontier; L++) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = L; b.dataset.level = L;
     if (L === G.level && G.mode !== 'title') b.className = 'here';
     grid.appendChild(b);
@@ -8398,7 +8402,7 @@ function closePicker() {
 }
 $('#levelGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SND.unlock(); SND.ui(); playLevel(+b.dataset.level); });
 $('#pickBack').addEventListener('click', () => { SND.unlock(); SND.ui(); closePicker(); });
-$('#replayBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); if (G.rescue) openPickerBub('pause'); else openPicker('pause'); });
+$('#replayBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); if (G.rescue) openPickerBin('pause'); else openPicker('pause'); });
 $('#titleReplayBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); openPicker('title'); });
 function replayButtons() { const on = G.frontier > 1; $('#replayBtn').hidden = !on; $('#titleReplayBtn').hidden = !on; }
 $('#restartBtn').addEventListener('click', restartLevel);
@@ -8417,7 +8421,8 @@ $('#arcadeFace').addEventListener('click', () => {
   const f = $('#arcadeFace');
   if (G.mode === 'title') { f.target = '_top'; f.removeAttribute('rel'); } else { f.target = '_blank'; f.rel = 'noopener'; }
 });
-$('#nextBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); nextLevel(); });
+$('#skiptofrontier').addEventListener('click', () => { SND.unlock(); SND.ui(); nextLevel(); });
+$('#nextBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); nextLevel(G.level + 1); });
 document.addEventListener('keydown', e => { if (PaperDoor.inside) { if(e.key==='Escape') PaperDoor.out(); return; } if (e.key === 'Escape') { if ($('#pickDlg').classList.contains('open')) closePicker(); else if (G.paused) resumeGame(); else pauseGame(); } });
 
 function readRecord(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }

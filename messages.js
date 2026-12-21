@@ -143,7 +143,7 @@ const blockPuzzleMessages = {
     "bin.skip": "スキップ"
   },
   "en": {
-    "game.title": "Wisdom Boy",
+    "game.title": "Dou Zhi Pin Pan: Wisdom Boy",
     "settings.effects": "Visual style",
     "settings.classic": "Classic",
     "settings.current": "Current",
@@ -214,7 +214,7 @@ const blockPuzzleMessages = {
     "bin.skip": "Skip"
   },
   "zh-Hans": {
-    "game.title": "鬪智拼盤",
+    "game.title": "鬪智拼盤: Wisdom Boy",
     "settings.effects": "演出模式",
     "settings.classic": "旧版",
     "settings.current": "新版",
@@ -285,7 +285,7 @@ const blockPuzzleMessages = {
     "bin.skip": "跳过"
   },
   "zh-Hant": {
-    "game.title": "鬪智拼盤",
+    "game.title": "鬪智拼盤: Wisdom Boy",
     "settings.effects": "演出模式",
     "settings.classic": "舊版",
     "settings.current": "新版",
