@@ -3009,9 +3009,12 @@ function markSeen() {
 }
 
 /* ---- coming back up: the level is where it was left ---- */
+// The way back up: while playing, and also while still arriving down here (that is cut short).
+function canExitBin() {
+  const R = G.rescue; return !!R && (R.phase === 'play' || R.phase === 'fall' || R.phase === 'return' || R.phase === 'reset') && G.cut?.mode !== 'anim';
+}
 function exitBin() {
-  const R = G.rescue; if (!R || R.phase !== 'play') return;
-  if (G.cut?.mode === 'anim') return;
+  const R = G.rescue; if (!canExitBin()) return;
   resumeGame();
   if (G.cut) exitCutMode();
   if (G.hold) { const h = G.hold; endDrag(h.lastX, h.lastY, true); }
@@ -3104,7 +3107,7 @@ function updateRescue(dt) {
 	//(testificate("https://downloads.khinsider.com/game-soundtracks/album/esp-ra.de.-original-soundtrack/11.%2520RAGING%2520DEICIDE%2520-%2520BOSS.mp3")),
 	];
   return { calls, ageSurface, warmDampNoise, beginBinTap, BINW, BSTAGE, TILES, binStageCircle, binTapped, binWorldTick, defectBump, exitBin, fillBinStageHeap,
-    fitBinStageSet, skipKiln, hideBinAsk, loadTiles, moldKnock, refreshWaitingArea, rescueDistinct, rescuePlaced, visitedBin, nextBinLevel,
+    fitBinStageSet, skipKiln, hideBinAsk, loadTiles, moldKnock, refreshWaitingArea, rescueDistinct, rescuePlaced, visitedBin, nextBinLevel, canExitBin,
     rescueHint, rescueWarn, restartRescue, showBinAsk, socPopulate, socUpdate, updateBinStageAmbience, updateKiln,
     updateMoldRattle, updateRescue, ENV_USERS, enterBin, canEnterBin, rescuePuzzle, rescueAnswer, SOC, socFall };
 }

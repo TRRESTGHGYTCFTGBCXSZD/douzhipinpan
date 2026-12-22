@@ -300,11 +300,12 @@ html:lang(zh){font-family:system-ui,sans-serif}
 /* a way out wears the colours of the world it leads to, as the way back wears home's */
 #pauseDlg #utopiaBtn{background:linear-gradient(#daf2fd,#f3fbff);color:#154a61;border-color:#9fcbe0!important;box-shadow:0 3px #8bbdd4}
 #pauseDlg #utopiaBtn small{border-color:#b7dbe8;color:#154a61}
-#pauseDlg #utopiaBtn:active{box-shadow:0 1px #8bbdd4}
+#pauseDlg #utopiaBtn:not(:disabled):active{box-shadow:0 1px #8bbdd4}
 #pauseDlg #downBtn{background:linear-gradient(#e2e6d0,#f3f4ea);color:#354233;border-color:#b3ba99!important;box-shadow:0 3px #9aa083}
 #pauseDlg #downBtn small{border-color:#c2c7ae;color:#354233}
-#pauseDlg #downBtn:active{box-shadow:0 1px #9aa083}
-#pauseDlg #resumeBtn:active,#pauseDlg .secondary:active{transform:translateY(2px);box-shadow:0 1px var(--worldEdge)}
+#pauseDlg #downBtn:not(:disabled):active{box-shadow:0 1px #9aa083}
+#pauseDlg #resumeBtn:active,#pauseDlg .secondary:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px var(--worldEdge)}
+#pauseDlg .card button:disabled{opacity:.42;cursor:default}
 #pauseDlg .language-setting,#pauseDlg .effects-setting{color:var(--worldMuted)}
 #pauseDlg select{background:var(--worldPaper);border-color:var(--worldLine)}
 #pauseDlg .credit{color:var(--worldMuted)!important;font-weight:500!important}
@@ -7126,7 +7127,7 @@ function updateGame(dt) {
     separation(dt);
     if (G.modeT > G.introCamAt && !G.introCamStarted) { G.introCamStarted = true; camMove(G.camGame, 3.55, smoother); }
     let done = true; for (const p of G.pieces) { if (p.state === 'run') { updateRun(p, dt); done = false; } else if (p.state === 'pant' && p.pantT < 0.9) done = false; }
-    if (done && G.introCamStarted && G.camT >= 1) { G.mode = 'play'; G.modeT = 0; document.body.classList.remove('cinema'); say(); controls(); cutUI(); if (G.cutsTotal && !cutKnown()) say('hint.cutIntro'); }
+    if (done && G.introCamStarted && G.camT >= 1) introDone();
   } else if (G.mode === 'beat') updateBeat(dt);
   else if (G.mode === 'cleared') { if (G.modeT > 0.9 && BIN.open < 0.05 && !G.clearShown) showClear(); }
   else if (G.mode === 'lift') updateLift(dt);
@@ -7153,6 +7154,14 @@ function updateGame(dt) {
   if (classicFx && G.cut?.fx) drawClassicCut(G.cut.fx, dt);
   if (G.rescue) { updateBinStageAmbience(dt); socUpdate(dt); updateMoldRattle(dt); } else updateBin(dt);
   updateGuide(); updateParticles(dt); updatePuddles(dt);
+}
+function introDone() { G.mode = 'play'; G.modeT = 0; document.body.classList.remove('cinema'); say(); controls(); cutUI(); if (G.cutsTotal && !cutKnown()) say('hint.cutIntro'); }
+// An arrival cut short, to leave for another world at once: everyone is already in place.
+function finishIntro() {
+  if (G.mode !== 'intro') return;
+  for (const p of G.pieces) if (p.state === 'run') { p.state = 'rack'; p.wp.copy(p.spot); p.heading = 0; p.look = null; p.binStare = null; setMood(p, baseRackMood(p)); }
+  G.introCamStarted = true; G.camT = 1; setCam(G.camGame);
+  introDone();
 }
 function cutKnown() { try { return localStorage.getItem('bp.cutKnown') === '1' || (!!G.rescue && localStorage.getItem('bp.bin.cutKnown') === '1'); } catch (e) { return false; } }
 
@@ -8449,26 +8458,47 @@ function announceWorld(level,inBin=false){
   arrivalTimer=setTimeout(dismissArrival,1950);
 }
 stageEl.addEventListener('pointerdown',dismissArrival,{passive:true});
+// A way out pressed in the pause menu is always taken. An arrival still running is cut short and
+// the scissors are put away; a drop, a cut or a restart still under way finishes first.
+const wayOut = { to: null, until: 0 };
+function wayOpen(to) { // can be taken now, or as soon as what is moving has stopped
+  if (G.rescue || BINW?.entering || BINW?.exiting || PaperDoor.inside) return false;
+  const m = G.mode, moving = m === 'play' || m === 'intro' || m === 'restart';
+  if (to === 'bin') return !!binStage && G.level >= BIN_UNLOCK_LEVEL && !G.lift && moving;
+  return PaperDoor.found && (moving || m === 'beat' || m === 'dispose');
+}
+function takeWayOut(to) { wayOut.to = to; wayOut.until = G.time + 8; resumeGame(); wayOutTick(); }
+function wayOutTick() {
+  const to = wayOut.to; if (!to) return;
+  if (G.time > wayOut.until || !wayOpen(to)) { wayOut.to = null; return; }
+  if (G.mode === 'intro') finishIntro();
+  if (G.cut && G.cut.mode !== 'anim') exitCutMode();
+  if (to === 'bin' ? !binStage.canEnterBin() : !PaperDoor.ready()) return;
+  wayOut.to = null;
+  if (to === 'bin') binStage.enterBin(); else PaperDoor.go();
+}
 function syncBinMenu() {
   const btn = $('#downBtn');
   btn.hidden = !(binStage?.visitedBin() && G.frontier >= BIN_UNLOCK_LEVEL && !G.rescue && !BINW.entering && !BINW.exiting);
-  btn.disabled = btn.hidden || !binStage.canEnterBin(true);
+  btn.disabled = btn.hidden || !wayOpen('bin');
   const way = $('#utopiaBtn'); // Utopia, the same way: shown once its corner has been found
   way.hidden = !(PaperDoor.found && !G.rescue && !BINW?.entering && !BINW?.exiting);
-  way.disabled = way.hidden || !PaperDoor.ready();
+  way.disabled = way.hidden || !wayOpen('utopia');
   const binAt = btn.hidden ? 0 : binStage.nextBinLevel?.(); // the badge: the level each way opens at, like the way back
   $('#downBtn small').hidden = !binAt; if (binAt) gameText.bind($('#downBtn small'), 'level', { level: binAt });
   if (!way.hidden) gameText.bind($('#utopiaBtn small'), 'level', { level: PaperDoor.level });
 }
 function pauseGame() {
   if (G.paused || G.mode === 'title' || $('#clearDlg').classList.contains('open')) return; // the clear card already stops play; a pause card would open hidden under it
+  wayOut.to = null; // a way out still waiting is given up: the menu is open again
   replayButtons();
   $('#restartBtn').disabled = $('#replayBtn').disabled = !!G.restartSweep || G.restartQueued;
   $('#upBtn').hidden = !G.rescue; if(binStage) hideBinAsk();
   if(G.rescue)gameText.bind($('#upBtn small'),'level',{level:BINW.stash?.level??G.level});
   if (G.rescue || BINW?.entering || BINW?.exiting) {
-    $('#restartBtn').disabled = $('#upBtn').disabled = G.rescue?.phase !== 'play' || G.cut?.mode === 'anim';
-    //$('#replayBtn').hidden = true; //why we can't select stage on bin levels?
+    $('#restartBtn').disabled = G.rescue?.phase !== 'play' || G.cut?.mode === 'anim';
+    $('#upBtn').disabled = !binStage?.canExitBin?.(); // also while still arriving down there
+    $('#replayBtn').hidden = true;
   }
   if (G.hold) { const h = G.hold; endDrag(h.lastX, h.lastY, true); }
   if (G.cut && G.cut.stroke) { G.cut.stroke = null; clearCutPreview(); clearTrail(); }
@@ -8482,13 +8512,13 @@ function closeModals() { $('#pauseDlg').classList.remove('open'); $('#redoDlg').
 function resumeGame() { if (!G.paused) return; G.paused = false; closeModals(); SND.unlock(); last = performance.now(); }
 $('#pauseBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); pauseGame(); });
 $('#downBtn').addEventListener('click', () => {
-  if (!G.paused || $('#downBtn').hidden || !binStage?.canEnterBin(true)) return;
-  resumeGame(); binStage.enterBin();
+  if (!G.paused || $('#downBtn').hidden || $('#downBtn').disabled) return;
+  takeWayOut('bin');
 });
 $('#upBtn').addEventListener('click', () => { if (G.rescue) { SND.ui(); exitBin(); } });
 $('#utopiaBtn').addEventListener('click', () => {
-  if (!G.paused || $('#utopiaBtn').hidden || !PaperDoor.found) return;
-  resumeGame(); PaperDoor.go();
+  if (!G.paused || $('#utopiaBtn').hidden || $('#utopiaBtn').disabled) return;
+  takeWayOut('utopia');
 });
 $('#skipKiln').addEventListener('pointerdown', e => e.stopPropagation());
 $('#skipKiln').addEventListener('click', e => { e.stopPropagation(); if(G.rescue) skipKiln(); });
@@ -8503,7 +8533,8 @@ function restartLevel() {
   if (G.dropping) landInBin(G.dropping);
   if (G.picture) { playLevel(G.level); return; }
   if (G.cut && G.cut.mode !== 'anim') exitCutMode();
-  if (G.cut || G.mode === 'intro') { G.restartQueued = true; return; }
+  if (G.mode === 'intro') finishIntro(); // an arrival still running is cut short: the level starts over at once
+  if (G.cut) { G.restartQueued = true; return; }
   beginRestartSweep();
 }
 // what was thrown away stays in the bin; a finished picture that is being left goes on the tower first
@@ -8676,7 +8707,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 /* ---------- 23. boot + loop ---------- */
 // The bin is available to everyone from this level onward, including returning players.
 const BIN_UNLOCK_LEVEL = 20;
-const BIN_SCRIPT = 'bin.js?v=22';
+const BIN_SCRIPT = 'bin.js?v=23';
 const BIN_RETRY_MS = [1500, 4000, 10000];
 let binRequest = null, binRetryTimer = 0, binFailures = 0, binLoadLevel = 0, binTapAfter = 0;
 let binInitStarted = false;
@@ -9115,6 +9146,7 @@ function tick(dt) {
     wasInBin=!!G.rescue;
     announceWorld(wasInBin?G.rescue.T:G.level,wasInBin);
   }
+  wayOutTick();
   PaperDoor.update();
   updateCam(dt);
   if (sayTimer > 0) { sayTimer -= dt; if (sayTimer <= 0) say(); }
