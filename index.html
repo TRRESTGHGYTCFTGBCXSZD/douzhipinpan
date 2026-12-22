@@ -8905,22 +8905,27 @@ const PaperDoor = (() => {
     fold.hidden=true; fold.classList.remove('open','arrive');
   }
   function reset() {
-    liftAt=bigUntil=tipTime=0; watching=gaze=finger=null;
+    liftAt=bigUntil=tipTime=0; watching=gaze=finger=null; stranded=aside=false;
     inviting=false;fold.hidden=true;fold.classList.remove('arrive','open','invite');ask.hidden=true;
   }
+  // Until the first visit the corner stays in sight whenever it can be taken, as the bin does. It lifts
+  // in at the start of each board with its bubble, which steps aside once a block is taken up (it would
+  // sit over the board) and comes back when a full tray leaves blocks over.
+  let stranded=false, aside=false;
   function update(){
     if(inside)return;
     if(!found){
-      if(G.mode!=='dispose'){if(inviting)reset();return}
-      if(!inviting){
-        if(G.modeT<.58||!eligible()||!isFull())return;
-        if(!G.pieces.some(p=>!p.pos&&!p.discarded&&p.state==='rack'))return;
-        invite();
-      }
+      if(!unlocked()){if(inviting)reset();return}
+      if(!inviting){if(!eligible())return;invite();}
+      // A full tray strands the leftover blocks: the corner opens wide and they turn to look at it.
+      if(G.mode!=='dispose')stranded=false;
+      else if(!stranded&&G.modeT>=.58&&eligible()&&G.time>=liftAt&&isFull()&&
+        G.pieces.some(p=>!p.pos&&!p.discarded&&p.state==='rack')){stranded=true;gaze=null;liftAt=G.time;bigUntil=G.time+3.1;aside=false;}
     }
     if(watching && (G.time>liftAt+2.8 || G.mode!=='dispose' || watching.discarded || !G.pieces.includes(watching))) watching=gaze=null;
     const visible=eligible() && G.time>=liftAt;
-    const asking=inviting && visible && !finger && G.time>=liftAt+.45;
+    if(G.hold||G.selected)aside=true;
+    const asking=inviting && visible && !aside && !finger && !G.guide && G.time>=liftAt+.45;
     if(ask.hidden===asking)ask.hidden=!asking;
     if(!visible){ if(!fold.hidden)fold.hidden=true; return; }
     if(fold.hidden){fold.hidden=false;hintPage();}
