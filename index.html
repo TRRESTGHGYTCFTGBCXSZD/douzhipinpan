@@ -283,7 +283,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
 .worldLabel{display:inline-flex;justify-content:center;align-items:center;gap:6px;max-width:100%;
  background:#fffffff2;border:1.5px solid var(--worldLine);box-shadow:0 2px var(--worldLine);
  color:var(--worldInk);padding:4px 12px 4px 9px;border-radius:30px;font-size:15px;line-height:1.25;font-weight:850;letter-spacing:-.025em}
-.worldLabel svg,.worldBack svg{flex:none;width:24px;height:24px}
+.worldLabel svg,.worldBack svg,.worldGo svg{flex:none;width:24px;height:24px}
 #pauseDlg #resumeBtn{background:linear-gradient(var(--worldLight),var(--worldAction));box-shadow:0 4px var(--worldShadow);text-shadow:0 1px 2px #0002}
 #pauseDlg #resumeBtn::before{content:"";display:inline-block;border-left:11px solid currentColor;
  border-top:7px solid transparent;border-bottom:7px solid transparent;margin:0 8px -1px 0}
@@ -293,6 +293,17 @@ html:lang(zh){font-family:system-ui,sans-serif}
  font-size:16px;letter-spacing:-.035em;line-height:1.24}
 #pauseDlg .worldBack small{background:white;white-space:nowrap;font-size:12px;letter-spacing:0;padding:3px 6px;border:1px solid #eac899;border-radius:8px}
 #pauseDlg .worldBack span{overflow-wrap:anywhere}
+#pauseDlg .worldGo:not([hidden]){display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;min-height:52px;
+ padding:9px 5px;font-size:16px;letter-spacing:-.035em;line-height:1.24}
+#pauseDlg .worldGo small{background:white;white-space:nowrap;font-size:12px;letter-spacing:0;padding:3px 6px;border:1px solid;border-radius:8px}
+#pauseDlg .worldGo span{overflow-wrap:anywhere}
+/* a way out wears the colours of the world it leads to, as the way back wears home's */
+#pauseDlg #utopiaBtn{background:linear-gradient(#daf2fd,#f3fbff);color:#154a61;border-color:#9fcbe0!important;box-shadow:0 3px #8bbdd4}
+#pauseDlg #utopiaBtn small{border-color:#b7dbe8;color:#154a61}
+#pauseDlg #utopiaBtn:active{box-shadow:0 1px #8bbdd4}
+#pauseDlg #downBtn{background:linear-gradient(#e2e6d0,#f3f4ea);color:#354233;border-color:#b3ba99!important;box-shadow:0 3px #9aa083}
+#pauseDlg #downBtn small{border-color:#c2c7ae;color:#354233}
+#pauseDlg #downBtn:active{box-shadow:0 1px #9aa083}
 #pauseDlg #resumeBtn:active,#pauseDlg .secondary:active{transform:translateY(2px);box-shadow:0 1px var(--worldEdge)}
 #pauseDlg .language-setting,#pauseDlg .effects-setting{color:var(--worldMuted)}
 #pauseDlg select{background:var(--worldPaper);border-color:var(--worldLine)}
@@ -309,12 +320,12 @@ html:lang(zh){font-family:system-ui,sans-serif}
  #pauseDlg .card{animation:none}
 }
 @media(max-width:375px){
- #pauseDlg .worldBack:not([hidden]){gap:5px;font-size:14px}
- #pauseDlg .worldBack svg{width:19px;height:19px}
- #pauseDlg .worldBack small{font-size:11px;padding-inline:4px}
+ #pauseDlg .worldBack:not([hidden]),#pauseDlg .worldGo:not([hidden]){gap:5px;font-size:14px}
+ #pauseDlg .worldBack svg,#pauseDlg .worldGo svg{width:19px;height:19px}
+ #pauseDlg .worldBack small,#pauseDlg .worldGo small{font-size:11px;padding-inline:4px}
  #pauseDlg .worldLabel{font-size:14px}
 }
-@media(max-width:350px){#pauseDlg .worldBack:not([hidden]){font-size:13px}}
+@media(max-width:350px){#pauseDlg .worldBack:not([hidden]),#pauseDlg .worldGo:not([hidden]){font-size:13px}}
 @media(max-height:620px){
  #pauseDlg .worldCap{padding:8px;margin-bottom:9px}
  #pauseDlg .worldCap h2{font-size:21px;margin-top:5px}
@@ -331,6 +342,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
  #pauseDlg .secondary,#pauseDlg .language-setting,#pauseDlg .effects-setting,#pauseDlg .credit{margin-top:0!important}
  #pauseDlg .card button{font-size:14px;padding:7px 3px}
  #pauseDlg .card .worldBack:not([hidden]){font-size:14px;min-height:41px;padding:6px;gap:5px;grid-column:1/-1}
+ #pauseDlg .card .worldGo:not([hidden]){font-size:14px;min-height:41px;padding:6px;gap:5px}
  #pauseDlg .effects-options canvas{width:23px;height:23px}
  #pauseDlg .effects-options span{min-height:32px;font-size:12px;gap:2px}
  #pauseDlg .effects-setting legend{font-size:12px;padding-bottom:3px}
@@ -392,6 +404,7 @@ body.inBin #hint{color:var(--worldMuted)}
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden"><defs>
 <g id="markHome"><path d="M10 12h26v13h18v29H10z" fill="#ff7a5c" stroke="#b5432c" stroke-width="3.4" stroke-linejoin="round"/><path d="M10 12h26v13h18" fill="none" stroke="#ffb59e" stroke-width="2.4" transform="translate(3 3) scale(.92)"/><circle cx="24" cy="38" r="5.4" fill="#fff"/><circle cx="39" cy="38" r="5.4" fill="#fff"/><circle cx="24.6" cy="39.2" r="2.8" fill="#2a211b"/><circle cx="39.6" cy="39.2" r="2.8" fill="#2a211b"/><path d="M26 46q6 5 12 0" stroke="#2a211b" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
+<g id="markSky"><circle cx="33" cy="26" r="17" fill="#ffd956" stroke="#cb8326" stroke-width="3"/><path d="M33 2V6M10 26H6M60 26H56M14 8l4 5M51 8l-4 5" stroke="#e09b35" stroke-width="4" stroke-linecap="round"/><path d="M14 54a10 10 0 0 1 0-20 15 15 0 0 1 28-2 12 12 0 1 1 5 22Z" fill="white" stroke="#497ea0" stroke-width="3.2"/><path d="M24 40v3m12-3v3m-9 3q3 4 6 0" stroke="#45697e" stroke-width="3.2" stroke-linecap="round" fill="none"/></g>
 <g id="markBin">
       <defs>
         <linearGradient id="pauseBinSteel"><stop stop-color="#87929b"/><stop offset=".27" stop-color="#e6edf0"/><stop offset=".58" stop-color="#aab6bc"/><stop offset="1" stop-color="#737e89"/></linearGradient>
@@ -519,8 +532,8 @@ body.inBin #hint{color:var(--worldMuted)}
   <button class="secondary" id="restartBtn" data-i18n="restart">이 판 다시 하기</button>
   <button class="secondary worldBack" type="button" id="upBtn" hidden><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markHome" xlink:href="#markHome"/></svg><span data-i18n="paper.back">원래 세계로 돌아가기</span><small></small></button>
   <button class="secondary" id="replayBtn" hidden data-i18n="replay">지난 판 다시 하기</button>
-  <button class="secondary" id="downBtn" hidden data-i18n="bin.down">쓰레기통으로 내려가기</button>
-  <button class="secondary" id="utopiaBtn" hidden data-i18n="paper.leave">유토피아로 떠나기</button>
+  <button class="secondary worldGo" type="button" id="downBtn" hidden><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markBin" xlink:href="#markBin"/></svg><span data-i18n="bin.down">쓰레기통으로 내려가기</span><small></small></button>
+  <button class="secondary worldGo" type="button" id="utopiaBtn" hidden><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span data-i18n="paper.leave">유토피아로 떠나기</span><small></small></button>
   <label class="language-setting">
     <span data-i18n="settings.language">언어</span>
     <select data-language-select>
@@ -8443,6 +8456,9 @@ function syncBinMenu() {
   const way = $('#utopiaBtn'); // Utopia, the same way: shown once its corner has been found
   way.hidden = !(PaperDoor.found && !G.rescue && !BINW?.entering && !BINW?.exiting);
   way.disabled = way.hidden || !PaperDoor.ready();
+  const binAt = btn.hidden ? 0 : binStage.nextBinLevel?.(); // the badge: the level each way opens at, like the way back
+  $('#downBtn small').hidden = !binAt; if (binAt) gameText.bind($('#downBtn small'), 'level', { level: binAt });
+  if (!way.hidden) gameText.bind($('#utopiaBtn small'), 'level', { level: PaperDoor.level });
 }
 function pauseGame() {
   if (G.paused || G.mode === 'title' || $('#clearDlg').classList.contains('open')) return; // the clear card already stops play; a pause card would open hidden under it
@@ -8660,7 +8676,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 /* ---------- 23. boot + loop ---------- */
 // The bin is available to everyone from this level onward, including returning players.
 const BIN_UNLOCK_LEVEL = 20;
-const BIN_SCRIPT = 'bin.js?v=21';
+const BIN_SCRIPT = 'bin.js?v=22';
 const BIN_RETRY_MS = [1500, 4000, 10000];
 let binRequest = null, binRetryTimer = 0, binFailures = 0, binLoadLevel = 0, binTapAfter = 0;
 let binInitStarted = false;
@@ -8899,7 +8915,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='utopia.html?v=13&via=corner';
+  const destination='utopia.html?v=14&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
@@ -9060,7 +9076,15 @@ const PaperDoor = (() => {
     if(!found||inside||!eligible())return;
     fold.hidden=false;enter();
   }
-  return {tryDrop,update,reset,notice,out,go,ready,get inside(){return inside},get found(){return found}};
+  // The level Utopia opens at: where a visit that is still parked stopped, else where its own save resumes.
+  function level(){
+    try{const L=film?.contentDocument?.defaultView?.__bp?.G?.level;if(Number.isSafeInteger(L)&&L>0)return L}catch(e){}
+    let L=1;
+    try{const v=parseInt(localStorage.getItem('bp.utopia.level'),10);if(v>L)L=v}catch(e){}
+    try{const m=/"frontier":(\d+)/.exec((localStorage.getItem('bp.utopia.heap')||'').slice(0,200));if(m&&+m[1]>L)L=+m[1]}catch(e){}
+    return L;
+  }
+  return {tryDrop,update,reset,notice,out,go,ready,get inside(){return inside},get found(){return found},get level(){return level()}};
 })();
 
 function boot(checkpoint) {

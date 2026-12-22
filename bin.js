@@ -2507,6 +2507,7 @@ function placeBinAsk() {
 }
 // A returning player may have a saved level even if the old bin record is missing.
 function visitedBin() { return BINW.visited || BINW.seen || TILES.list.length > 0; }
+function nextBinLevel() { return TILES.list.length + 1; } // the level the next visit opens at (see enterBin)
 function canOfferBin() {
   return !engine.noticeActive && !visitedBin()
     && canEnterBin() && !G.selected && !G.guide;
@@ -3103,7 +3104,7 @@ function updateRescue(dt) {
 	//(testificate("https://downloads.khinsider.com/game-soundtracks/album/esp-ra.de.-original-soundtrack/11.%2520RAGING%2520DEICIDE%2520-%2520BOSS.mp3")),
 	];
   return { calls, ageSurface, warmDampNoise, beginBinTap, BINW, BSTAGE, TILES, binStageCircle, binTapped, binWorldTick, defectBump, exitBin, fillBinStageHeap,
-    fitBinStageSet, skipKiln, hideBinAsk, loadTiles, moldKnock, refreshWaitingArea, rescueDistinct, rescuePlaced, visitedBin,
+    fitBinStageSet, skipKiln, hideBinAsk, loadTiles, moldKnock, refreshWaitingArea, rescueDistinct, rescuePlaced, visitedBin, nextBinLevel,
     rescueHint, rescueWarn, restartRescue, showBinAsk, socPopulate, socUpdate, updateBinStageAmbience, updateKiln,
     updateMoldRattle, updateRescue, ENV_USERS, enterBin, canEnterBin, rescuePuzzle, rescueAnswer, SOC, socFall };
 }

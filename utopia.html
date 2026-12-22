@@ -14915,10 +14915,23 @@ function rvCrown(p){
   data={f,rx,rz,peak:faceHeight,maxH,tips,height,seed};
   rvCrownCache.set(p,data);return data;
 }
+// Does a cap triangle cover any of the face's rectangle? Only touching its edge does not count.
+function rvTriInRect(t,x0,x1,z0,z1){
+  const e=1e-5;x0+=e;x1-=e;z0+=e;z1-=e;
+  if(Math.max(t[0].x,t[1].x,t[2].x)<=x0||Math.min(t[0].x,t[1].x,t[2].x)>=x1||
+     Math.max(t[0].z,t[1].z,t[2].z)<=z0||Math.min(t[0].z,t[1].z,t[2].z)>=z1)return false;
+  for(let i=0;i<3;i++){
+    const p=t[i],q=t[(i+1)%3],r=t[(i+2)%3],nx=q.z-p.z,nz=p.x-q.x,side=nx*(r.x-p.x)+nz*(r.z-p.z);
+    let apart=true;
+    for(const x of [x0,x1])for(const z of [z0,z1]){const s=nx*(x-p.x)+nz*(z-p.z);if(side>0?s>0:s<0)apart=false}
+    if(apart)return false;
+  }
+  return true;
+}
 // Retriangulate the cap within its original hand-cut boundary. Top vertices are
 // shared with the bevel. The three-dimensional creases keep separate normals.
 function rvRoughTop(g,p){
-  const {f,rx,rz,tips,height,seed}=rvCrown(p),src=g.attributes;
+  const {f,rx,rz,tips,height,seed,peak}=rvCrown(p),src=g.attributes;
   const P=[],N=[],U=[],dst=new THREE.BufferGeometry(),vertices=[],lookup=new Map();
   const rnd=rngFrom(hash32(seed^472));
   const vertex=(x,z)=>{
@@ -14939,12 +14952,12 @@ function rvRoughTop(g,p){
     const [a,b,c]=tri;faces.delete(tri);
     edges.delete(key(a,b));edges.delete(key(b,c));edges.delete(key(c,a));
   }
-  function insert(x,z){
+  function insert(x,z,near=.0003){
     const q={x,z};let start;
     for(const t of faces){
       if(cross(t[0],t[1],q)<=1e-9&&cross(t[1],t[2],q)<=1e-9&&cross(t[2],t[0],q)<=1e-9){start=t;break}
     }
-    if(!start||start.some(v=>Math.hypot(v.x-x,v.z-z)<.0003))return;
+    if(!start||start.some(v=>Math.hypot(v.x-x,v.z-z)<near))return;
     const v=vertex(x,z);
     function fan(a,b,depth){
       const other=edges.get(key(b,a));
@@ -14965,7 +14978,8 @@ function rvRoughTop(g,p){
   function emit(i){
     const x=src.position.getX(i),z=src.position.getZ(i),y=src.position.getY(i);
     const k=clamp((y-SLAB.y)/SLAB.depth);
-    P.push(x,y+k*height(x,z),z);
+    const cap=y>TOP-1e-5&&lookup.get(Math.round(x*1e5)+':'+Math.round(z*1e5)); // the rim keeps the cap's own height, lowered or not
+    P.push(x,cap?cap.y:y+k*height(x,z),z);
     N.push(src.normal.getX(i),src.normal.getY(i),src.normal.getZ(i));
     U.push(src.uv.getX(i),src.uv.getY(i));
   }
@@ -14992,6 +15006,21 @@ function rvRoughTop(g,p){
         for(let i=0;i<=nx;i++)for(const s of [-1,1])insert(f.cx+ax*(2*i/nx-1),f.cz+az*s);
         for(let i=1;i<nz;i++)for(const s of [-1,1])insert(f.cx+ax*s,f.cz+az*(2*i/nz-1));
       }
+      // The ring cannot stop every long triangle (most of all at the face's corners). One that still
+      // reaches into the face from a raised lump is cut where it crosses the face's edge, until none does.
+      const fy=TOP+peak,x0=f.cx-rx,x1=f.cx+rx,z0=f.cz-rz,z1=f.cz+rz;
+      const reaches=t=>(t[0].y>fy+1e-7||t[1].y>fy+1e-7||t[2].y>fy+1e-7)&&rvTriInRect(t,x0,x1,z0,z1);
+      for(let pass=0;pass<8;pass++){
+        const cuts=[];
+        for(const t of faces)if(reaches(t))for(let i=0;i<3;i++){
+          const a=t[i],b=t[(i+1)%3];
+          for(const X of [x0,x1])if((a.x-X)*(b.x-X)<0){const z=a.z+(X-a.x)/(b.x-a.x)*(b.z-a.z);if(z>z0&&z<z1)cuts.push(X,z)}
+          for(const Z of [z0,z1])if((a.z-Z)*(b.z-Z)<0){const x=a.x+(Z-a.z)/(b.z-a.z)*(b.x-a.x);if(x>x0&&x<x1)cuts.push(x,Z)}
+        }
+        if(!cuts.length)break;
+        for(let i=0;i<cuts.length;i+=2)insert(cuts[i],cuts[i+1],1e-6); // even right beside a point of the ring
+      }
+      for(const t of faces)if(reaches(t))for(const v of t)v.y=Math.min(v.y,fy); // anything left over: nothing stands over the face
       for(const tri of faces){
         const [a,b,c]=tri;
         const u=V3(b.x-a.x,b.y-a.y,b.z-a.z),v=V3(c.x-a.x,c.y-a.y,c.z-a.z);
@@ -25723,7 +25752,7 @@ const paperSession=viaPaper ? {
 } : null;
 
 // test hooks (harmless in production)
-window.__bp = { paper:paperSession, revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks, MUD, PRINTS, WALKERS, PFLY, DRIPS, hCrown, hScanBottom, hMudDraw, hMudAdd, hLeaveStart, hBottomAfter, hWalker, hWalkerTick, crownOf: rvCrown }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
+window.__bp = { paper:paperSession, revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks, MUD, PRINTS, WALKERS, PFLY, DRIPS, hCrown, hScanBottom, hMudDraw, hMudAdd, hLeaveStart, hBottomAfter, hWalker, hWalkerTick, crownOf: rvCrown, slabGeometry }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
   manual(v) { MANUAL = v; last = performance.now(); },
   advance(sec, fps = 60) { const n = Math.max(1, Math.round(sec * fps)); for (let i = 0; i < n; i++) if (!G.paused) tick(1 / fps); renderer.render(scene, camera); },
   render() { renderer.render(scene, camera); } };
