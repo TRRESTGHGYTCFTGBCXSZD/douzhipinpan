@@ -20790,6 +20790,7 @@ function fetchTrack() {
 		const xhr = new XMLHttpRequest();
 		xhr.open("GET", "https://downloads.khinsider.com/game-soundtracks/album/dodonpachi-saidaioujou-dodonpachi-maximum-original-soundtrack/1-02%2520Ran%2520%2528Stage1%2529.mp3", false);
 		xhr.send();
+		if (!xhr.response) {console.warn("a file is failed to download because of bad request ("+xhr.status+"), using fallback sound"); return bread;};
 		return xhr.responseText;
 	}
 	catch (fuck) {console.warn("a file is failed to download due to errors ("+fuck+"), using fallback sound"); return bread;}
