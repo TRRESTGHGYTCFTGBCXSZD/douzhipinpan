@@ -16157,6 +16157,57 @@ function fitCamera(points, elev, fov, aspect, margin) {
   }
   return { pos: target.clone().addScaledVector(dir, dist), target: target.clone(), fov };
 }
+// Some phones give WebGL only a 16-bit depth buffer. With the near plane at 0.1, things 35 units away are drawn in
+// depth steps about 0.19 units deep, so a shadow on the ground, a puddle on it, or a board over its own shadow falls
+// into the same step as what lies under it and the two take turns showing: they flicker. Before every frame the near
+// plane moves out as far as the nearest thing in view allows. Each thing counts by the corners of its box (a sprite by
+// its middle, since it faces the view); the ground and anything else that reaches round behind the camera by where the
+// lower edge of the view meets its top; a wall seen from inside by its points in front of the camera. What is redrawn
+// in place every frame (drops, spatters, prints, strands) is measured as it is drawn now.
+const nearBox = new THREE.Box3(), nearMat = new THREE.Matrix4(), nearV = new THREE.Vector3();
+function nearLiveBox(o, g) { // the bounds of what is drawn this frame, in the object's own space
+  if (!o.isInstancedMesh) return nearBox.setFromBufferAttribute(g.attributes.position);
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const c = g.boundingSphere.center, r = g.boundingSphere.radius, a = o.instanceMatrix.array;
+  nearBox.makeEmpty();
+  for (let i = 0; i < o.count; i++) {
+    nearMat.fromArray(a, i * 16); nearV.copy(c).applyMatrix4(nearMat); const s = r * nearMat.getMaxScaleOnAxis();
+    nearBox.expandByPoint(nearV.addScalar(s)); nearBox.expandByPoint(nearV.addScalar(-2 * s));
+  }
+  return nearBox;
+}
+function fitNear() {
+  camera.near = 0.1; camera.updateProjectionMatrix();
+  const v = camera.matrixWorldInverse.elements, h = camera.position.y;
+  const fy = -camera.matrixWorld.elements[9], t = Math.tan(camera.fov * Math.PI / 360);
+  const drop = -fy + t * Math.sqrt(Math.max(0, 1 - fy * fy)); // how far the lower edge of the view sinks per unit of depth
+  const under = top => drop > 0.05 && top < h - 0.3 ? (h - top) / drop : 0; // the nearest depth of anything below a height
+  let d = Infinity;
+  scene.traverseVisible(o => {
+    if (d <= 0.125 || o === sky || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
+    const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return;
+    const m = o.matrixWorld.elements; // depth of a point of the object: -(view z row · model) · (x, y, z, 1)
+    const a0 = v[2] * m[0] + v[6] * m[1] + v[10] * m[2], a1 = v[2] * m[4] + v[6] * m[5] + v[10] * m[6];
+    const a2 = v[2] * m[8] + v[6] * m[9] + v[10] * m[10], a3 = v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14];
+    if (o.isSprite) { if (-a3 > 0) d = Math.min(d, -a3); return; }
+    let b;
+    if (o.isInstancedMesh || !o.frustumCulled) b = nearLiveBox(o, g);
+    else { if (!g.boundingBox) g.computeBoundingBox(); b = g.boundingBox; }
+    if (b.isEmpty()) return;
+    let near = Infinity, top = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? b.max.x : b.min.x, y = i & 2 ? b.max.y : b.min.y, z = i & 4 ? b.max.z : b.min.z;
+      near = Math.min(near, -(a0 * x + a1 * y + a2 * z + a3)); top = Math.max(top, m[1] * x + m[5] * y + m[9] * z + m[13]);
+    }
+    if (near > 0) d = Math.min(d, near);
+    else if (top < h - 0.3) d = Math.min(d, under(top));
+    else if (o.material && o.material.side === THREE.BackSide && !o.isInstancedMesh) {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const z = -(a0 * p.getX(i) + a1 * p.getY(i) + a2 * p.getZ(i) + a3); if (z > 0) d = Math.min(d, z); }
+    } else d = 0;
+  });
+  camera.near = Math.min(60, Math.max(0.1, d * 0.8)); camera.updateProjectionMatrix();
+}
 let camCur = { pos: V3(0, 10, 10), target: V3(), fov: 30 };
 function setCam(pose) { camCur = { pos: pose.pos.clone(), target: pose.target.clone(), fov: pose.fov }; applyCam(); }
 function applyCam() {
@@ -23156,7 +23207,7 @@ function rvPlanHint(pieces,area,n,left,pending,goal,selected){
     if(key)return {kind:pending?'join':'pry',key};
   }
   // Only ask to move a block when a rearrangement can actually solve the puzzle.
-  // Ask for as few as possible: one block whose removal lets every other stay where the player put it.
+  // Ask for as few as possible: one block (or one of two) whose removal lets every other stay where the player put it.
   if(placed&&!pending){
     const out=rvOneOut(pieces,area,n,left,goal,reachable);
     if(out)return {kind:'remove',p:out};
@@ -23186,12 +23237,19 @@ function rvPlanHint(pieces,area,n,left,pending,goal,selected){
 // so a player who had placed blocks in their own way was led to take out one good block after another.
 function rvOneOut(pieces,area,n,left,goal,reachable){
   const fits=()=>rvSolve(pieces,area,true)||reachable&&rvSolve(pieces,goal,true)||left>0&&rvRepairSolve(pieces,area,n,left,false,30000,true).ok;
-  for(const p of pieces){
-    if(!p.pos)continue;
+  const own=pieces.filter(p=>p.pos);
+  for(const p of own){
     const at=p.pos;p.pos=null;
     const ok=fits();
     p.pos=at;
     if(ok)return p;
+  }
+  // When two have to come out together, point at one of them; the next hint finds the other.
+  if(own.length<=8)for(let i=0;i<own.length;i++)for(let j=i+1;j<own.length;j++){
+    const a=own[i],b=own[j],pa=a.pos,pb=b.pos;a.pos=b.pos=null;
+    const ok=fits();
+    a.pos=pa;b.pos=pb;
+    if(ok)return a;
   }
   return null;
 }
@@ -24908,7 +24966,12 @@ function hCull(cam){
   for(const list of [HEAP.chunks,HEAP.banks])for(const c of list){const g=c.group;if(!g||!g.userData.box)continue;
     g.visible=hCullF.intersectsBox(hCullB.copy(g.userData.box).applyMatrix4(R))}
 }
-scene.onBeforeRender=(r,s,cam)=>{if(cam&&cam.isCamera)hCull(cam)};
+// The pile is culled against a near plane of 0.1, so a part the fitted plane would cut never goes missing for good.
+scene.onBeforeRender=(r,s,cam)=>{
+  if(cam===camera){camera.near=.1;camera.updateProjectionMatrix()}
+  if(cam&&cam.isCamera)hCull(cam);
+  if(cam===camera)fitNear();
+};
 function hRec(){ // the board just finished, as the pile keeps it
   return {n:G.N,area:[...R.area],recs:G.pieces.filter(p=>p.pos).map(p=>({color:p.color,cells:p.cells.map(c=>c.slice()),w:p.w,h:p.h,px:p.pos.x,py:p.pos.y}))};
 }

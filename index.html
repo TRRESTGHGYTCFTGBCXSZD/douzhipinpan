@@ -2252,15 +2252,61 @@ function fitCamera(points, elev, fov, aspect, margin) {
   }
   return { pos: target.clone().addScaledVector(dir, dist), target: target.clone(), fov };
 }
+// Some phones give WebGL only a 16-bit depth buffer. With the near plane at 0.1, things 35 units away are drawn in
+// depth steps about 0.19 units deep, so a shadow on the ground, a puddle on it, or a board over its own shadow falls
+// into the same step as what lies under it and the two take turns showing: they flicker. Before every frame the near
+// plane moves out as far as the nearest thing in view allows. Each thing counts by the corners of its box (a sprite by
+// its middle, since it faces the view); the ground and anything else that reaches round behind the camera by where the
+// lower edge of the view meets its top; a wall seen from inside by its points in front of the camera. What is redrawn
+// in place every frame (drops, spatters, prints, strands) is measured as it is drawn now.
+const nearBox = new THREE.Box3(), nearMat = new THREE.Matrix4(), nearV = new THREE.Vector3();
+function nearLiveBox(o, g) { // the bounds of what is drawn this frame, in the object's own space
+  if (!o.isInstancedMesh) return nearBox.setFromBufferAttribute(g.attributes.position);
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const c = g.boundingSphere.center, r = g.boundingSphere.radius, a = o.instanceMatrix.array;
+  nearBox.makeEmpty();
+  for (let i = 0; i < o.count; i++) {
+    nearMat.fromArray(a, i * 16); nearV.copy(c).applyMatrix4(nearMat); const s = r * nearMat.getMaxScaleOnAxis();
+    nearBox.expandByPoint(nearV.addScalar(s)); nearBox.expandByPoint(nearV.addScalar(-2 * s));
+  }
+  return nearBox;
+}
+function fitNear() {
+  camera.near = 0.1; camera.updateProjectionMatrix();
+  const v = camera.matrixWorldInverse.elements, h = camera.position.y;
+  const fy = -camera.matrixWorld.elements[9], t = Math.tan(camera.fov * Math.PI / 360);
+  const drop = -fy + t * Math.sqrt(Math.max(0, 1 - fy * fy)); // how far the lower edge of the view sinks per unit of depth
+  const under = top => drop > 0.05 && top < h - 0.3 ? (h - top) / drop : 0; // the nearest depth of anything below a height
+  let d = Infinity;
+  scene.traverseVisible(o => {
+    if (d <= 0.125 || o === sky || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
+    const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return;
+    const m = o.matrixWorld.elements; // depth of a point of the object: -(view z row · model) · (x, y, z, 1)
+    const a0 = v[2] * m[0] + v[6] * m[1] + v[10] * m[2], a1 = v[2] * m[4] + v[6] * m[5] + v[10] * m[6];
+    const a2 = v[2] * m[8] + v[6] * m[9] + v[10] * m[10], a3 = v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14];
+    if (o.isSprite) { if (-a3 > 0) d = Math.min(d, -a3); return; }
+    let b;
+    if (o.isInstancedMesh || !o.frustumCulled) b = nearLiveBox(o, g);
+    else { if (!g.boundingBox) g.computeBoundingBox(); b = g.boundingBox; }
+    if (b.isEmpty()) return;
+    let near = Infinity, top = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? b.max.x : b.min.x, y = i & 2 ? b.max.y : b.min.y, z = i & 4 ? b.max.z : b.min.z;
+      near = Math.min(near, -(a0 * x + a1 * y + a2 * z + a3)); top = Math.max(top, m[1] * x + m[5] * y + m[9] * z + m[13]);
+    }
+    if (near > 0) d = Math.min(d, near);
+    else if (top < h - 0.3) d = Math.min(d, under(top));
+    else if (o.material && o.material.side === THREE.BackSide && !o.isInstancedMesh) {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const z = -(a0 * p.getX(i) + a1 * p.getY(i) + a2 * p.getZ(i) + a3); if (z > 0) d = Math.min(d, z); }
+    } else d = 0;
+  });
+  camera.near = Math.min(60, Math.max(0.1, d * 0.8)); camera.updateProjectionMatrix();
+}
+scene.onBeforeRender = (r, s, cam) => { if (cam === camera) fitNear(); };
 let camCur = { pos: V3(0, 10, 10), target: V3(), fov: 30 };
 function setCam(pose) { camCur = { pos: pose.pos.clone(), target: pose.target.clone(), fov: pose.fov }; applyCam(); }
 function applyCam() {
-  // At the distant main-board view, 0.1 makes a 16-bit depth buffer collapse
-  // the preview, grid and their shadows into the same depth. Keep the near
-  // plane well above the lid and held pieces, easing it back for close-ups.
-  const mainBoard = !G.rescue && (G.mode === 'play' || G.mode === 'beat' || G.mode === 'dispose' ||
-    G.mode === 'restart' || G.mode === 'cleared' || (G.mode === 'intro' && G.introCamStarted));
-  camera.near = mainBoard ? clamp((camCur.pos.y - 10) * 0.65, 0.1, 12) : 0.1;
   camera.position.copy(camCur.pos); camera.lookAt(camCur.target); camera.fov = camCur.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   sky.position.copy(camera.position);
 }
@@ -2658,29 +2704,97 @@ function planHint(preferred) {
   return null;
 }
 function unitOf(p) { return solverUnit(p.cells, p.w, p.h, p.canCut ? true : 'part'); }
+// The same search on the board turned or mirrored (bit 4 swaps x and y, 1 mirrors x, 2 mirrors y). From one corner
+// a search can run 300k steps where from another it ends in a few thousand. The answer comes back on the board as
+// it is: where each block sits, and for a cut, which seam.
+function turnXY(x, y, w, h, s) { if (s & 4) { const t = x; x = y; y = t; const u = w; w = h; h = u; } if (s & 1) x = w - 1 - x; if (s & 2) y = h - 1 - y; return [x, y]; }
+function solveTurned(n, occ, free, cuts, s, limit) {
+  const o = new Uint8Array(n * n);
+  for (let i = 0; i < n * n; i++) if (occ[i]) { const [x, y] = turnXY(i % n, (i / n) | 0, n, n, s); o[y * n + x] = 1; }
+  const turned = free.map(p => p.cells.map(([x, y]) => turnXY(x, y, p.w, p.h, s)));
+  const units = free.map((p, i) => solverUnit(turned[i], s & 4 ? p.h : p.w, s & 4 ? p.w : p.h, p.canCut ? true : 'part'));
+  const r = solveTiling(n, o, units, cuts, limit);
+  if (!r.ok) return r;
+  const back = (x, y) => { if (s & 1) x = n - 1 - x; if (s & 2) y = n - 1 - y; return s & 4 ? [y, x] : [x, y]; };
+  r.sol = r.sol.map(e => {
+    const p = free[e.ui];
+    if (e.cut !== undefined) {
+      const c = units[e.ui].cuts[e.cut], W = s & 4 ? p.h : p.w, H = s & 4 ? p.w : p.h;
+      const k = c.axis === 'v' ? (s & 1 ? W - c.k : c.k) : (s & 2 ? H - c.k : c.k);
+      return { ui: e.ui, seam: { axis: s & 4 ? (c.axis === 'v' ? 'h' : 'v') : c.axis, k } };
+    }
+    let x0 = 99, y0 = 99;
+    for (const [u, v] of turned[e.ui]) { const [x, y] = back(e.x + u, e.y + v); x0 = Math.min(x0, x); y0 = Math.min(y0, y); }
+    return { ui: e.ui, x: x0, y: y0 };
+  });
+  return r;
+}
+function hintFrom(sol, free, preferred) {
+  const whole = sol.filter(e => !e.seam); // whole blocks first, the cut last
+  const e = whole.find(e => free[e.ui] === preferred) || whole[0];
+  if (e) return { kind: 'place', p: free[e.ui], pos: { x: e.x, y: e.y } };
+  const c = sol.find(e => e.seam);
+  return c ? { kind: 'cut', p: free[c.ui], seam: c.seam } : null;
+}
+// Off the level's own answer the board as the player has it is the one to finish: a block is called wrong only when
+// no way on turns up. Short searches from all eight corners first, then longer ones from four (260k steps at most).
+// A search that runs to its end without a way on settles it.
+const TURNS = [0, 3, 5, 6, 2, 1, 7, 4];
+function wayOn(n, occ, free, cuts) {
+  for (const [limit, turns] of [[10000, 8], [45000, 4]]) for (let i = 0; i < turns; i++) {
+    const r = solveTurned(n, occ, free, cuts, TURNS[i], limit);
+    if (r.ok || !r.aborted) return r;
+  }
+  return { ok: false };
+}
+function ownWayOn(n, occ, free, cuts) {
+  const found = wayOn(n, occ, free, cuts);
+  if (!found.ok) return found;
+  const cutsUsed = new Set(found.sol.filter(e => e.seam).map(e => e.ui)).size; // the scissors only where needed
+  for (let c = 0; c < cutsUsed; c++) { const r = solveTurned(n, occ, free, c, 0, 15000); if (r.ok) return r; }
+  return found;
+}
+// When a block has to come out, ask for as few as possible: one whose removal lets every other stay where the player
+// put it (or one of two that have to come out together), not just the first that differs from the level's own
+// answer. The most recently placed are tried first.
+function fewestOut(n, ps, cuts, preferred) {
+  const placed = ps.filter(p => p.pos).sort((a, b) => Number(b === preferred) - Number(a === preferred) || (b.placedAt || 0) - (a.placedAt || 0));
+  const without = out => {
+    const occ = new Uint8Array(n * n);
+    for (const p of placed) if (!out.includes(p)) for (const [x, y] of p.cells) occ[(p.pos.y + y) * n + p.pos.x + x] = 1;
+    return [occ, ps.filter(p => !p.pos || out.includes(p))];
+  };
+  // the block just put down is the likeliest one, and the board left without it can be as hard to search as any
+  if (placed.length && wayOn(n, ...without([placed[0]]), cuts).ok) return placed[0];
+  let spent = 0;
+  const finishesWithout = out => {
+    const [occ, free] = without(out);
+    for (let i = 0; i < 4 && spent < 240000; i++) {
+      const r = solveTurned(n, occ, free, cuts, TURNS[i], 8000); spent += r.nodes;
+      if (r.ok) return true; if (!r.aborted) return false;
+    }
+    return false;
+  };
+  for (const p of placed.slice(1)) if (finishesWithout([p])) return p;
+  if (placed.length <= 6) for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) if (finishesWithout([placed[i], placed[j]])) return placed[i];
+  return null;
+}
 function findHint(preferred) {
   if (G.rescue) return rescueHint(preferred);
   const n = G.N, ps = live();
   const plan = planHint(preferred);
-  // A plan that preserves the board is already a solution. Only search for
-  // cheaper ones. Before suggesting a removal, try every allowed cut budget.
-  const plannedCuts = ps.filter(p => targetOf(p).needCut).length;
-  const maxCuts = plan && plan.kind !== 'remove' ? plannedCuts - 1 : G.cutsLeft;
-  if (maxCuts < 0) return plan;
   const free = ps.filter(p => !p.pos), occ = new Uint8Array(n * n);
   for (const p of ps) if (p.pos) for (const [x, y] of p.cells) occ[(p.pos.y + y) * n + p.pos.x + x] = 1;
-  const units = free.map(unitOf);
-  for (let c = 0; c <= maxCuts; c++) {
-    const r = solveTiling(n, occ, units, c, 90000);
-    if (r.ok) {
-      const whole = r.sol.filter(e => e.cut === undefined); // whole blocks first, the cut last
-      const e = whole.find(e => free[e.ui] === preferred) || whole[0];
-      if (e) return { kind: 'place', p: free[e.ui], pos: { x: e.x, y: e.y } };
-      const cutE = r.sol.find(e => e.cut !== undefined);
-      if (cutE) { const u = units[cutE.ui].cuts[cutE.cut]; return { kind: 'cut', p: free[cutE.ui], seam: { axis: u.axis, k: u.k } }; }
-      return null;
-    }
+  if (plan && plan.kind !== 'remove') {
+    // A plan that preserves the board is already a solution. Only search for cheaper ones.
+    const plannedCuts = ps.filter(p => targetOf(p).needCut).length;
+    for (let c = 0; c < plannedCuts; c++) { const r = solveTurned(n, occ, free, c, 0, 90000); if (r.ok) return hintFrom(r.sol, free, preferred); }
+    return plan;
   }
+  const r = ownWayOn(n, occ, free, G.cutsLeft);
+  if (r.ok) return hintFrom(r.sol, free, preferred);
+  const out = fewestOut(n, ps, G.cutsLeft, preferred);
+  if (out) return { kind: 'remove', p: out };
   if (plan) return plan;
   const allU = ps.map(unitOf);
   for (let c = 0; c <= G.cutsLeft; c++) {
@@ -8986,7 +9100,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='utopia.html?v=17&via=corner';
+  const destination='utopia.html?v=19&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
