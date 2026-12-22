@@ -20801,14 +20801,14 @@ function fetchTrack() {
       if (loading || !ctx || !on || Date.now()<retry) return;
       loading=true;
       try {
-        const data=await fetchTrack();fetching=null;
+        const data=fetchTrack();fetching=null;
         if(!data)throw new Error('Missing score');
         // Decode once at the native rate instead of retaining an upsampled
         // copy for the full performance on high-rate phones.
         let decoder=ctx;
         try { if(ctx.sampleRate>32000 && window.OfflineAudioContext)
           decoder=new OfflineAudioContext(2,1,32000); }catch{}
-        const b=await decoder.decodeAudioData(data);
+        const b=decoder.decodeAudioData(data);
         if (b.duration < LOOP) throw new Error('Short score');
         const end=Math.round(LOOP*b.sampleRate), len=Math.round(.035*b.sampleRate);
         for(let ch=0;ch<b.numberOfChannels;ch++){
