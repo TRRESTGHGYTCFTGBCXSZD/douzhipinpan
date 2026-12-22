@@ -8915,10 +8915,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  /*
   const destination='utopia.html?v=14&via=corner';
-  */
-  const destination='/snakenyancat/index.html';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
