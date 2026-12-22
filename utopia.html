@@ -263,6 +263,22 @@ header.long-level #levelLabel{white-space:nowrap}
  background:linear-gradient(var(--worldTint),var(--worldPaper));overflow:hidden}
 .worldArt{position:absolute;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 #pauseDlg .worldCap h2{margin:9px 0 0;line-height:1.18;font-size:26px}
+/* Restart, clear and replay are cards of the same world: its colours and, like pause, its header. */
+.dialog:not(#titleDlg){background:var(--worldVeil)}
+#redoDlg .card,#clearDlg .card,#pickDlg .card{padding:0 20px 18px;background:var(--worldPaper);color:var(--worldInk);
+ border-color:var(--worldEdge);box-shadow:0 3px var(--worldEdge),0 17px 46px #3125113d}
+#redoDlg .worldCap h2,#clearDlg .worldCap h2,#pickDlg .worldCap h2{margin:9px 0 0;line-height:1.18;font-size:26px}
+#redoDlg .primary,#clearDlg .primary{background:linear-gradient(var(--worldLight),var(--worldAction));box-shadow:0 4px var(--worldShadow);text-shadow:0 1px 2px #0002}
+#redoDlg .primary:active,#clearDlg .primary:active{box-shadow:0 1px var(--worldShadow)}
+#redoDlg .secondary,#pickDlg .secondary{color:var(--worldInk);border-color:var(--worldLine)!important;box-shadow:0 3px var(--worldLine)}
+#redoDlg .secondary:active,#pickDlg .secondary:active{transform:translateY(2px);box-shadow:0 1px var(--worldLine)}
+#pickDlg .levels button{border-color:var(--worldLine);color:var(--worldInk);box-shadow:0 2px 0 var(--worldLine)}
+#pickDlg .levels button.here{background:#fff2c9;border-color:#f2b84b;box-shadow:0 2px 0 #f2b84b}
+#pickDlg .worldCap{margin-bottom:8px}
+@media(max-height:620px){
+ #redoDlg .worldCap,#clearDlg .worldCap,#pickDlg .worldCap{padding:8px;margin-bottom:9px}
+ #redoDlg .worldCap h2,#clearDlg .worldCap h2,#pickDlg .worldCap h2{font-size:21px;margin-top:5px}
+}
 .worldLabel{display:inline-flex;justify-content:center;align-items:center;gap:6px;max-width:100%;
  background:#fffffff2;border:1.5px solid var(--worldLine);box-shadow:0 2px var(--worldLine);
  color:var(--worldInk);padding:4px 12px 4px 9px;border-radius:30px;font-size:15px;line-height:1.25;font-weight:850;letter-spacing:-.025em}
@@ -331,6 +347,11 @@ body #levelLabel{color:var(--worldInk);border-color:var(--worldLine);box-shadow:
 body nav button{color:var(--worldInk);border-color:var(--worldLine);box-shadow:0 2px var(--worldLine)}
 body footer{background:var(--worldPaper);border-color:var(--worldLine)}
 body #hint{color:var(--worldMuted)}
+body #cutBtn,body #helpBtn{color:var(--worldInk);border-color:var(--worldLine);box-shadow:0 2px 0 var(--worldLine)}
+body #cutBtn[aria-pressed=true]{background:var(--worldTint);border-color:var(--worldAction);color:var(--worldAction);box-shadow:0 2px 0 var(--worldAction)}
+body #helpBtn[aria-pressed=true]{background:#fff2c9;border-color:#f2b84b;box-shadow:0 2px 0 #f2b84b}
+body #count,body #saved{color:var(--worldInk)}
+body #count small,body #saved small{color:var(--worldMuted)}
 @media(max-width:360px){body .brand .logo{display:none}}
 </style>
 </head>
@@ -402,12 +423,20 @@ body #hint{color:var(--worldMuted)}
   <p class="sub credit" data-i18n="pianoCredit">피아노 음원: Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0)</p>
 </div></div>
 <div class="dialog" id="redoDlg"><div class="card">
-  <p class="sub" id="redoSub">레벨 1</p><h2 data-i18n="restartPrompt">다시 할까요?</h2>
+  <div class="worldCap">
+    <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
+    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="redoSub">레벨 1</span></span></div>
+    <h2 data-i18n="restartPrompt">다시 할까요?</h2>
+  </div>
   <button class="primary" id="redoYes" data-i18n="startOver">처음부터 다시 하기</button>
   <button class="secondary" id="redoNo" data-i18n="resume">계속하기</button>
 </div></div>
 <div class="dialog" id="clearDlg"><div class="card">
-  <p class="sub" id="clearSub">레벨 1</p><h2 data-i18n="levelClear">레벨 클리어</h2>
+  <div class="worldCap">
+    <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
+    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="clearSub">레벨 1</span></span></div>
+    <h2 data-i18n="levelClear">레벨 클리어</h2>
+  </div>
   <button class="primary" id="nextBtn" data-i18n="nextLevel">다음 레벨</button>
 </div></div>
 <div class="dialog open" id="titleDlg"><div class="card title-card">
@@ -428,7 +457,11 @@ body #hint{color:var(--worldMuted)}
   </label>
 </div></div>
 <div class="dialog" id="pickDlg"><div class="card pick-card">
-  <h2 data-i18n="replay">지난 판 다시 하기</h2>
+  <div class="worldCap">
+    <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
+    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span></span></span></div>
+    <h2 data-i18n="replay">지난 판 다시 하기</h2>
+  </div>
   <div class="levels" id="levelGrid"></div>
   <button class="secondary" id="pickBack" data-i18n="back">돌아가기</button>
 </div></div>
@@ -10748,6 +10781,98 @@ const COLLISION_TYPES = {
  * @todo Contact reduction
  * @todo should move methods to prototype
  */
+// (block puzzle) The turn of a shape as a matrix (its columns are the shape's axes in the world), and the
+// half size of the world box around a box or ball; x is -1 for any other shape.
+function bpShapeFrame(s, q, e, m) {
+  const x = q.x, y = q.y, z = q.z, w = q.w;
+  m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y - z * w); m[2] = 2 * (x * z + y * w);
+  m[3] = 2 * (x * y + z * w); m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z - x * w);
+  m[6] = 2 * (x * z - y * w); m[7] = 2 * (y * z + x * w); m[8] = 1 - 2 * (x * x + y * y);
+  if (s.type === 1) {
+    e.x = e.y = e.z = s.radius;
+  } else if (s.type === 4) {
+    const h = s.halfExtents;
+    e.x = Math.abs(m[0]) * h.x + Math.abs(m[1]) * h.y + Math.abs(m[2]) * h.z;
+    e.y = Math.abs(m[3]) * h.x + Math.abs(m[4]) * h.y + Math.abs(m[5]) * h.z;
+    e.z = Math.abs(m[6]) * h.x + Math.abs(m[7]) * h.y + Math.abs(m[8]) * h.z;
+  } else e.x = -1;
+}
+// (block puzzle) The world place, turn and box of each shape of b, and b's box over them all.
+function bpShapesOf(b, step) {
+  const p = b.position, q = b.quaternion, n = b.shapes.length;
+  let c = b.bpC;
+  if (c && c.n === n && (c.step === step || b.type === 2 && c.px === p.x && c.py === p.y && c.pz === p.z && c.qx === q.x && c.qy === q.y && c.qz === q.z && c.qw === q.w)) return c;
+  if (!c || c.n !== n) {
+    c = b.bpC = { n, x: [], q: [], e: [], m: [], lo: new Vec3(), hi: new Vec3(), all: true };
+    for (let j = 0; j < n; j++) { c.x.push(new Vec3()); c.q.push(new Quaternion()); c.e.push(new Vec3()); c.m.push(new Float64Array(9)); }
+  }
+  c.all = true;
+  c.lo.set(Infinity, Infinity, Infinity);
+  c.hi.set(-Infinity, -Infinity, -Infinity);
+  for (let j = 0; j < n; j++) {
+    const x = c.x[j], e = c.e[j];
+    q.mult(b.shapeOrientations[j], c.q[j]);
+    q.vmult(b.shapeOffsets[j], x);
+    x.vadd(p, x);
+    bpShapeFrame(b.shapes[j], c.q[j], e, c.m[j]);
+    if (e.x < 0) { c.all = false; continue; }
+    c.lo.x = Math.min(c.lo.x, x.x - e.x); c.lo.y = Math.min(c.lo.y, x.y - e.y); c.lo.z = Math.min(c.lo.z, x.z - e.z);
+    c.hi.x = Math.max(c.hi.x, x.x + e.x); c.hi.y = Math.max(c.hi.y, x.y + e.y); c.hi.z = Math.max(c.hi.z, x.z + e.z);
+  }
+  c.step = step; c.px = p.x; c.py = p.y; c.pz = p.z; c.qx = q.x; c.qy = q.y; c.qz = q.z; c.qw = q.w;
+  return c;
+}
+function bpReaches(x, e, lo, hi) {
+  return x.x + e.x > lo.x - 1e-3 && x.x - e.x < hi.x + 1e-3 && x.y + e.y > lo.y - 1e-3 && x.y - e.y < hi.y + 1e-3 && x.z + e.z > lo.z - 1e-3 && x.z - e.z < hi.z + 1e-3;
+}
+// (block puzzle) True when two shapes surely do not touch, so no test would give a contact.
+// Boxes: the six face axes of both. Ball and box: the box's nearest point. Plane: the lowest point.
+const bpC = new Float64Array(9), bpHA = new Float64Array(3), bpHB = new Float64Array(3);
+function bpApart(sa, ma, a, ea, sb, mb, b, eb) {
+  const ta = sa.type, tb = sb.type;
+  if (ea.x >= 0 && eb.x >= 0) {
+    const tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z;
+    if (Math.abs(tx) > ea.x + eb.x + 1e-3 || Math.abs(ty) > ea.y + eb.y + 1e-3 || Math.abs(tz) > ea.z + eb.z + 1e-3) return true;
+    if (ta === 4 && tb === 4) {
+      const A = sa.halfExtents, B = sb.halfExtents, ha = bpHA, hb = bpHB;
+      ha[0] = A.x; ha[1] = A.y; ha[2] = A.z; hb[0] = B.x; hb[1] = B.y; hb[2] = B.z;
+      for (let k = 0; k < 3; k++) for (let l = 0; l < 3; l++) bpC[k * 3 + l] = ma[k] * mb[l] + ma[3 + k] * mb[3 + l] + ma[6 + k] * mb[6 + l];
+      for (let k = 0; k < 3; k++) {
+        const d = Math.abs(tx * ma[k] + ty * ma[3 + k] + tz * ma[6 + k]);
+        if (d > ha[k] + Math.abs(bpC[k * 3]) * hb[0] + Math.abs(bpC[k * 3 + 1]) * hb[1] + Math.abs(bpC[k * 3 + 2]) * hb[2] + 1e-3) return true;
+      }
+      for (let l = 0; l < 3; l++) {
+        const d = Math.abs(tx * mb[l] + ty * mb[3 + l] + tz * mb[6 + l]);
+        if (d > hb[l] + Math.abs(bpC[l]) * ha[0] + Math.abs(bpC[3 + l]) * ha[1] + Math.abs(bpC[6 + l]) * ha[2] + 1e-3) return true;
+      }
+      return false;
+    }
+    if (ta === 1 && tb === 4) return bpBallBoxApart(sa.radius, a, sb.halfExtents, mb, b);
+    if (ta === 4 && tb === 1) return bpBallBoxApart(sb.radius, b, sa.halfExtents, ma, a);
+    return false;
+  }
+  if (ta === 2 && (tb === 4 || tb === 1)) return bpPlaneApart(ma, a, sb, mb, b);
+  if (tb === 2 && (ta === 4 || ta === 1)) return bpPlaneApart(mb, b, sa, ma, a);
+  return false;
+}
+function bpBallBoxApart(r, s, h, m, b) {
+  const dx = s.x - b.x, dy = s.y - b.y, dz = s.z - b.z;
+  const ox = Math.max(0, Math.abs(m[0] * dx + m[3] * dy + m[6] * dz) - h.x);
+  const oy = Math.max(0, Math.abs(m[1] * dx + m[4] * dy + m[7] * dz) - h.y);
+  const oz = Math.max(0, Math.abs(m[2] * dx + m[5] * dy + m[8] * dz) - h.z);
+  return ox * ox + oy * oy + oz * oz > (r + 1e-3) * (r + 1e-3);
+}
+function bpPlaneApart(mp, p, s, m, b) {
+  const nx = mp[2], ny = mp[5], nz = mp[8];
+  let d = nx * (b.x - p.x) + ny * (b.y - p.y) + nz * (b.z - p.z);
+  if (s.type === 1) d -= s.radius;
+  else {
+    const h = s.halfExtents;
+    d -= Math.abs(nx * m[0] + ny * m[3] + nz * m[6]) * h.x + Math.abs(nx * m[1] + ny * m[4] + nz * m[7]) * h.y + Math.abs(nx * m[2] + ny * m[5] + nz * m[8]) * h.z;
+  }
+  return d > 1e-3;
+}
+
 class Narrowphase {
   /**
    * Internal storage of pooled contact points.
@@ -11015,6 +11140,14 @@ class Narrowphase {
     const xi = tmpVec1;
     const xj = tmpVec2;
 
+    // (block puzzle) Every shape's place and world box is worked out once per body per step (once
+    // for good on a fixed body), only the shapes of one body that reach into the other body's box are
+    // paired, and shapes that surely do not touch skip the costly hull test. A fallen board is one fixed
+    // body of some 60 boxes spread over the pile, and a flat board's bounding sphere is as wide as the
+    // board, so nearly every pair used to go through all of that, and 19 in 20 of the tests found nothing.
+    const IL = this.bpIL || (this.bpIL = []), JL = this.bpJL || (this.bpJL = []);
+    const step = world.stepnumber;
+
     for (let k = 0, N = p1.length; k !== N; k++) {
       // Get current collision bodies
       const bi = p1[k];
@@ -11027,27 +11160,42 @@ class Narrowphase {
       }
 
       const justTest = bi.type & Body.KINEMATIC && bj.type & Body.STATIC || bi.type & Body.STATIC && bj.type & Body.KINEMATIC || bi.type & Body.KINEMATIC && bj.type & Body.KINEMATIC;
+      const ci = bpShapesOf(bi, step), cj = bpShapesOf(bj, step);
+      let nI = 0, nJ = 0;
 
-      for (let i = 0; i < bi.shapes.length; i++) {
-        bi.quaternion.mult(bi.shapeOrientations[i], qi);
-        bi.quaternion.vmult(bi.shapeOffsets[i], xi);
-        xi.vadd(bi.position, xi);
+      for (let j = 0; j < cj.n; j++) if (!ci.all || cj.e[j].x < 0 || bpReaches(cj.x[j], cj.e[j], ci.lo, ci.hi)) JL[nJ++] = j;
+
+      if (!nJ) continue;
+
+      for (let i = 0; i < ci.n; i++) if (!cj.all || ci.e[i].x < 0 || bpReaches(ci.x[i], ci.e[i], cj.lo, cj.hi)) IL[nI++] = i;
+
+      for (let ii = 0; ii < nI; ii++) {
+        const i = IL[ii], EI = ci.e[i];
+        xi.copy(ci.x[i]);
+        qi.copy(ci.q[i]);
         const si = bi.shapes[i];
 
-        for (let j = 0; j < bj.shapes.length; j++) {
+        for (let jj = 0; jj < nJ; jj++) {
+          const j = JL[jj];
           // Compute world transform of shapes
-          bj.quaternion.mult(bj.shapeOrientations[j], qj);
-          bj.quaternion.vmult(bj.shapeOffsets[j], xj);
-          xj.vadd(bj.position, xj);
           const sj = bj.shapes[j];
 
           if (!(si.collisionFilterMask & sj.collisionFilterGroup && sj.collisionFilterMask & si.collisionFilterGroup)) {
             continue;
           }
 
-          if (xi.distanceTo(xj) > si.boundingSphereRadius + sj.boundingSphereRadius) {
+          const xs = cj.x[j], ej = cj.e[j];
+
+          if (xi.distanceTo(xs) > si.boundingSphereRadius + sj.boundingSphereRadius) {
             continue;
-          } // Get collision material
+          }
+
+          if (bpApart(si, ci.m[i], xi, EI, sj, cj.m[j], xs, ej)) {
+            continue;
+          }
+
+          xj.copy(xs);
+          qj.copy(cj.q[j]); // Get collision material
 
 
           let shapeContactMaterial = null;
@@ -13701,6 +13849,8 @@ const blockPuzzleMessages = {
     "rv.piece": "넓히기",
     "rv.edge": "떼어 낼 칸을 누르세요. 고치면 되돌릴 수 없습니다.",
     "rv.join": "넓힐 자리를 누르세요.",
+    "rv.edgeAgain": "같은 칸을 한 번 더 누르면 떼어 냅니다.",
+    "rv.joinAgain": "같은 자리를 한 번 더 누르면 넓힙니다.",
     "rv.move": "가장자리에 놓인 블록을 먼저 빼세요.",
     "rv.bin": "모두 들어갈 수 있어요!",
     "game.base": "블록 퍼즐"
@@ -13778,6 +13928,8 @@ const blockPuzzleMessages = {
     "rv.piece": "広げる",
     "rv.edge": "外すマスを押してください。直した後は元に戻せません。",
     "rv.join": "広げる場所を押してください。",
+    "rv.edgeAgain": "同じマスをもう一度押すと外します。",
+    "rv.joinAgain": "同じ場所をもう一度押すと広げます。",
     "rv.move": "端に置いたブロックを先に取り出してください。",
     "rv.bin": "みんな入れるよ！",
     "game.base": "ブロックパズル"
@@ -13855,6 +14007,8 @@ const blockPuzzleMessages = {
     "rv.piece": "Make room",
     "rv.edge": "Tap a tile to pry off. Fixes cannot be undone.",
     "rv.join": "Tap where to make room.",
+    "rv.edgeAgain": "Tap the same tile again to pry it off.",
+    "rv.joinAgain": "Tap the same spot again to make room.",
     "rv.move": "Take the block off the edge first.",
     "rv.bin": "There’s room for everyone!",
     "game.base": "Block Puzzle"
@@ -13932,6 +14086,8 @@ const blockPuzzleMessages = {
     "rv.piece": "拓宽",
     "rv.edge": "点一下要撬下的格子。修补后无法撤销。",
     "rv.join": "点一下要拓宽的位置。",
+    "rv.edgeAgain": "再点一次同一格即可撬下。",
+    "rv.joinAgain": "再点一次同一位置即可拓宽。",
     "rv.move": "先把边缘的方块移开。",
     "rv.bin": "大家都能放下！",
     "game.base": "方块拼图"
@@ -14009,6 +14165,8 @@ const blockPuzzleMessages = {
     "rv.piece": "拓寬",
     "rv.edge": "點一下要撬下的格子。修補後無法復原。",
     "rv.join": "點一下要拓寬的位置。",
+    "rv.edgeAgain": "再點一次同一格即可撬下。",
+    "rv.joinAgain": "再點一次同一位置即可拓寬。",
     "rv.move": "先把邊緣的方塊移開。",
     "rv.bin": "大家都放得下！",
     "game.base": "方塊拼圖"
@@ -17562,7 +17720,7 @@ function removeFromBoard(p, fromTap, h) {
 function undo() {
   if (!G.moves.length || G.discarded > 0 || !(G.mode === 'play' || G.mode === 'dispose' || G.mode === 'beat') || G.hold || G.dropping || G.cut) return;
   if (R.action || R.pending) return;
-  if (R.tool) { R.tool=false; R.hint=null; R.hover=null; rvShow(); }
+  if (R.tool) { R.tool=false; R.hint=null; R.hover=null; R.aim=null; rvShow(); }
   const wasFull = isFull();
   const { p, prev } = G.moves[G.moves.length - 1];
   if (prev && !fits(p, prev.x, prev.y)) { say('hint.occupied', true); return; }
@@ -22540,7 +22698,7 @@ function rvGenerate(spec){
 
 
 /* ---------- ALL: every block goes in. The board is what gets fixed. ---------- */
-const R={queued:[],area:null,tool:false,pending:null,action:null,hint:null,flash:0,steps:[],goal:null,hover:null,choices:new Set()};
+const R={queued:[],area:null,tool:false,pending:null,action:null,hint:null,flash:0,steps:[],goal:null,hover:null,aim:null,choices:new Set()};
 const rvMarks=new THREE.Group(),rvHand=new THREE.Group();
 scene.add(rvMarks,rvHand);
 const rvMetal=new THREE.MeshStandardMaterial({color:0x535761,roughness:.38,metalness:.35}),
@@ -22868,7 +23026,7 @@ function rvShow(){
 function rvTool(){
   if(G.mode!=='play'||R.action||G.hold||R.pending||rvMoving())return;
   if(!G.cutsLeft){say('hint.noCuts',true,3.2);SND.nope();return}
-  deselect();hideGuide();R.hint=null;R.tool=!R.tool;R.hover=null;rvShow();SND.ui();
+  deselect();hideGuide();R.hint=null;R.tool=!R.tool;R.hover=null;R.aim=null;rvShow();SND.ui();
   if(R.tool&&!R.choices.size)say('rv.move',true);
 }
 function rvCheer(){
@@ -22998,6 +23156,11 @@ function rvPlanHint(pieces,area,n,left,pending,goal,selected){
     if(key)return {kind:pending?'join':'pry',key};
   }
   // Only ask to move a block when a rearrangement can actually solve the puzzle.
+  // Ask for as few as possible: one block whose removal lets every other stay where the player put it.
+  if(placed&&!pending){
+    const out=rvOneOut(pieces,area,n,left,goal,reachable);
+    if(out)return {kind:'remove',p:out};
+  }
   if(placed){
     let any=!pending&&rvSolve(pieces,area);
     if(!any&&reachable)any=rvSolve(pieces,goal);
@@ -23019,9 +23182,23 @@ function rvPlanHint(pieces,area,n,left,pending,goal,selected){
   }
   return {kind:plan?.aborted||plan?.ok?'unknown':'stuck'};
 }
+// Before, the hint compared the board with any one finish and pointed at the first block that differed,
+// so a player who had placed blocks in their own way was led to take out one good block after another.
+function rvOneOut(pieces,area,n,left,goal,reachable){
+  const fits=()=>rvSolve(pieces,area,true)||reachable&&rvSolve(pieces,goal,true)||left>0&&rvRepairSolve(pieces,area,n,left,false,30000,true).ok;
+  for(const p of pieces){
+    if(!p.pos)continue;
+    const at=p.pos;p.pos=null;
+    const ok=fits();
+    p.pos=at;
+    if(ok)return p;
+  }
+  return null;
+}
 function rvHint(){
-  if(G.mode!=='play'||R.action||G.hold||rvMoving()||isFull())return;
+  if(G.mode!=='play'||R.action||G.hold||isFull())return;
   if(R.hint||G.guide){R.hint=null;hideGuide();rvShow();return}
+  if(rvMoving()){R.hintLater=true;return} // a block is still settling: answer as soon as it lands
   const next=rvPlanHint(G.pieces,R.area,G.N,G.cutsLeft,R.pending,R.goal,G.selected);
   if(!next||next.kind==='unknown'){say('hint.unknown',true);return}
   deselect();R.hover=null;
@@ -23029,6 +23206,7 @@ function rvHint(){
     R.tool=!!R.pending;R.hint=null;rvShow();
     say('hint.stuck',true,3.2);$('#redoBtn').classList.add('nudge');SND.nope();return;
   }
+  R.aim=null;
   if(next.key){R.tool=true;R.hint=next.key}
   else {R.tool=false;G.guide=next;showGuide()}
   rvShow();SND.ui();
@@ -23049,14 +23227,19 @@ function rvInput(e){
   if(!R.tool)return false;
   const k=rvTapKey(e);
   if(!k||!R.choices.has(k)){
-    SND.nope();say(R.pending?'rv.join':'rv.edge',true);return true;
+    R.aim=null;SND.nope();say(R.pending?'rv.join':'rv.edge',true);return true;
   }
-  R.hint=null; R.hover=null;
+  // A blow cannot be taken back, and a finger cannot hover. A touch raises the hammer over the tile
+  // and a second touch on it strikes; the tile the hint shows, or the one a mouse is over, strikes at once.
+  if(R.hint!==k&&R.aim!==k&&!(e.pointerType==='mouse'&&R.hover===k)){
+    R.aim=k;SND.ui();say(R.pending?'rv.joinAgain':'rv.edgeAgain',true);e.preventDefault();return true;
+  }
+  const hinted=R.hint===k;R.hint=null; R.hover=null; R.aim=null;
   if(R.pending){ // the rail beside the place goes; the tray leaves it (and its corner posts) to the pieces
     const {s,u,v}=rvSideOf(k),sp=rvRailSpot(k);
     R.action={kind:'join',k,t:0,blows:0,hit:sp.setY(.385),yaw:Math.atan2(-u,-v),rail:rvBreakRail(k)};
     rvTray(BOARD.group,G.N,R.area,true,false,false,{skipSide:new Set([s+'|'+u+'|'+v])});
-  }else R.action={kind:'pry',k,hit:rvAt(k),t:0,blows:0};
+  }else R.action={kind:'pry',k,hit:rvAt(k),t:0,blows:0,hinted};
   for(const o of rvMarks.children)o.visible=false;
   controls();e.preventDefault();return true;
 }
@@ -23229,7 +23412,11 @@ function rvTickPry(f,dt){
 }
 function rvEndPry(f){
   if(f.tile){scene.remove(f.tile.g);f.tile.g.traverse(o=>{if(o.geometry&&!RV_SHARED.has(o.geometry))o.geometry.dispose()})}
-  R.pending=f.k;rvShow();
+  R.pending=f.k;R.aim=null;
+  // Pried where the hint pointed: point at where the board widens, too. Left to a guess, the
+  // player could widen it somewhere no finish uses, and the hint then had to send them back.
+  if(f.hinted){const next=rvPlanHint(G.pieces,R.area,G.N,G.cutsLeft,R.pending,R.goal,G.selected);if(next?.kind==='join')R.hint=next.key}
+  rvShow();
 }
 /* ---------- knocking a rail off ---------- */
 function rvSideOf(k){ // a cell outside the square: the tile of the board it leans on, and which way is out
@@ -23351,13 +23538,14 @@ function rvHammerAt(pos,swing,fade=1,yaw=1.2){
   rvMallet.rotation.x=swing;rvMallet.position.y=.14;
 }
 function rvTick(dt){
+  if(R.hintLater&&!rvMoving()){R.hintLater=false;if(G.mode==='play'&&!R.action&&!G.hold&&!R.hint&&!G.guide)rvHint()}
   if(G.mode==='rebuild')RB.tick(dt);
   if(HEAP.job)HEAP.tick(dt);
   hAmbient(dt);
   const f=R.action;
   if(R.hint)GUIDE_DASH_TEX.offset.x=-G.time*.9;
   for(const o of rvMarks.children){
-    const q=o.userData,bright=q.cell===R.hint||q.cell===R.hover;
+    const q=o.userData,bright=q.cell===R.hint||q.cell===R.hover||q.cell===R.aim;
     const pulse=.5+.5*Math.sin(G.time*6);
     o.material.opacity=R.hint===q.cell?(q.rim?.75+.25*pulse:.18+.08*pulse)
       :(q.rim?.85:bright?.82:.26)+(pulse*2-1)*(bright?.15:.08);
@@ -23370,7 +23558,7 @@ function rvTick(dt){
     if(f.kind==='pry'){rvTickPry(f,dt);if(f.t>=RV_PRY.end){R.action=null;rvHand.visible=false;rvEndPry(f);controls()}}
     else{rvTickJoin(f,dt);if(f.t>=RV_JOIN.end){R.action=null;rvHand.visible=false;rvDropRail(f.rail);controls()}}
   }else if(R.tool&&G.mode==='play'){ // the mallet waits over what it would hit
-    let key=R.hover;
+    let key=R.choices.has(R.aim)?R.aim:R.hover;
     if(!R.choices.has(key))key=R.hint;
     if(key&&R.pending){const sp=rvRailSpot(key),{u,v}=rvSideOf(key);rvHammerAt(V3(sp.x,rvRailHitY(),sp.z),.48+.1*Math.sin(G.time*5),.81,Math.atan2(-u,-v))}
     else if(key)rvHammerAt(rvAt(key),.38+.1*Math.sin(G.time*5),.81);
@@ -23395,6 +23583,43 @@ const MAT={dirt:new PHYS.Material('dirt'),stack:new PHYS.Material('stack'),wreck
 for(const [a,b,f,r] of [['tray','dirt',.55,.04],['piece','dirt',.62,.05],['tray','stack',.85,.02],['piece','stack',.8,.02],['tray','wreck',.45,.03],['piece','wreck',.3,.05],
   ['tray','tray',.2,.03],['piece','tray',.16,.018],['piece','piece',.3,.05]])hWorld.addContactMaterial(new PHYS.ContactMaterial(MAT[a],MAT[b],{friction:f,restitution:r}));
 const hSoil=new PHYS.Body({mass:0,shape:new PHYS.Plane(),material:MAT.dirt});hSoil.quaternion.setFromEuler(-Math.PI/2,0,0);hWorld.addBody(hSoil);
+// The board with room for a patch on any side, and where the blocks wait and the bin stands in the tall
+// and the wide layout (world x0,x1,z0,z1). The pile may spread up to these but not into them: what slides
+// off it stops at their edge, and a part lying inside one in an older save is taken away when it loads.
+const H_KEEP_OUT=[[-3.45,3.45,-3.45,12.4],[3.4,11.9,-2.6,3.8]];
+const hFences=[];
+function hBuildFences(){
+  for(const b of hFences)hWorld.removeBody(b);hFences.length=0;
+  for(const [x0,x1,z0,z1] of H_KEEP_OUT){
+    const b=new PHYS.Body({mass:0,material:MAT.wreck,collisionFilterGroup:4});
+    b.addShape(new PHYS.Box(new PHYS.Vec3((x1-x0)/2,15,(z1-z0)/2)));
+    b.position.set((x0+x1)/2,15,(z0+z1)/2-TOWER.Z);hWorld.addBody(b);hFences.push(b);
+  }
+}
+// Does any box of a part, put down by a packed frame, reach into one of the areas?
+function hIntrudes(shapes,f){
+  const q=new THREE.Quaternion(f[3],f[4],f[5],f[6]).normalize(),m=new THREE.Matrix4().makeRotationFromQuaternion(q).elements,c=V3();
+  for(const sh of shapes){
+    c.set(sh.c[0],sh.c[1],sh.c[2]).applyQuaternion(q);
+    const x=c.x+f[0],z=c.z+f[2]+TOWER.Z,[hx,hy,hz]=sh.h;
+    const ex=Math.abs(m[0])*hx+Math.abs(m[4])*hy+Math.abs(m[8])*hz,ez=Math.abs(m[2])*hx+Math.abs(m[6])*hy+Math.abs(m[10])*hz;
+    for(const [x0,x1,z0,z1] of H_KEEP_OUT)if(x+ex>x0&&x-ex<x1&&z+ez>z0&&z-ez<z1)return true;
+  }
+  return false;
+}
+// Before boards could no longer jam into each other, a jammed pair could be flung across the yard and come
+// down on the board itself. Take such parts away: a whole fallen board if its tray lies there, else the block.
+function hClearYard(saved){
+  let gone=0;
+  saved.levels=(saved.levels||[]).filter(s=>{
+    const r=s?.r,f=s?.f;
+    if(!r||!Array.isArray(f)||!f.length||!Array.isArray(r.recs))return true;
+    if(hIntrudes(hTrayShapes(r.n,r.area),f[0])){gone++;return false}
+    for(let k=f.length-1;k>=1;k--)if(r.recs[k-1]&&hIntrudes(hPieceShapes(r.recs[k-1],r.n),f[k])){r.recs.splice(k-1,1);f.splice(k,1);gone++}
+    return true;
+  });
+  return gone;
+}
 // no plinth: the finished boards go straight down on the dirt
 TOWER.height=0;TOWER.shadow.visible=false;
 const HEAP={phase:'stand',layers:[],levels:[],chunks:[],banks:[],keep:30,mid:18,oldStep:24,fullLod:1,job:null,bounds:{x0:-3,x1:3,z0:-3,z1:3,top:0},store:'bp.utopia.heap'};
@@ -23629,7 +23854,7 @@ function hSpillMoving(J,it,extra){
   for(let i=0;i<3+Math.min(3,e);i++)DRIPS.push({at:G.time+.45+i*rand(.3,.6),p:at(.05,rand(-span,span)),ci:r.color,s:rand(.05,.075)});
 }
 // Where a drop from the pile comes down: on a board on its way, or on the dirt.
-const _rf=new PHYS.Vec3(),_rt=new PHYS.Vec3(),_rr=new PHYS.RaycastResult(),_ro={skipBackfaces:true};
+const _rf=new PHYS.Vec3(),_rt=new PHYS.Vec3(),_rr=new PHYS.RaycastResult(),_ro={skipBackfaces:true,collisionFilterMask:~4};
 function hDropPath(d){
   const Z=TOWER.root.position.z,p=d.p.clone(),q=V3(),v=d.v.clone(),h=.1;
   for(let t=0;t<1.8;t+=h){
@@ -24740,8 +24965,10 @@ async function hRestore(){
   const frontier=Math.max(okF(saved?.frontier),okF(loadLevel()));
   if(!saved||(saved.v!==1&&saved.v!==2))return {frontier};
   if(saved.v===1)return {frontier,pending:saved.pending}; // a pile from when there was a plinth: it starts again on the dirt
+  let cleared=0;
   try{
     HEAP.phase=saved.phase==='fallen'?'fallen':'stand';HEAP.fallDir=saved.fallDir===-1?-1:1;
+    try{cleared=hClearYard(saved)}catch(e){console.warn('yard',e)}
     const legacy=saved.depthV!==1;
     let survey=legacy?hSurvey():null;
     for(const s of saved.layers||[]){HEAP.layers.push(hStandLayer(s.r,s.f.map(hUnpack),survey));await yieldScene(legacy?3:9)}
@@ -24751,9 +24978,10 @@ async function hRestore(){
       survey=null;
     }
     await hBuildWreck(true);
-    if(legacy&&!saved.pending)hRememberDepth(saved,raw);
+    if(legacy&&!saved.pending&&!cleared)hRememberDepth(saved,raw);
   }catch(e){console.warn('pile',e)}
   hUpdateBounds();
+  if(cleared){G.frontier=frontier;hSave(saved.pending)}
   return {frontier,pending:saved.pending};
 }
 
@@ -25050,11 +25278,28 @@ function hKeep(J){
     }
   }while(J.instant||performance.now()-begin<3);
 }
-const H_DT=1/75;
+const H_DT=1/75,H_SUB={drag:.1,vmax:16,wmax:8,reach:.055,most:4};
+// Boards tumbling down a tall pile reached 20 a second. One tick then carried a tray .27, more
+// than its .19 floor and .11 rails, so boards ended up inside each other and stayed fused.
+// Air holds a falling board back (it levels off near 13 a second), spin is held down, and while
+// any point of a body still moves fast the tick is cut into parts small enough for a rail to stop.
+function hStep(J){
+  let reach=0;
+  for(const e of J.bodies){
+    const b=e.body,v=b.velocity,w=b.angularVelocity;
+    let s=v.length();
+    if(s>1){const k=Math.max(.5,1-H_SUB.drag*s*H_DT)*(s>H_SUB.vmax?H_SUB.vmax/s:1);v.scale(k,v);s*=k}
+    let r=w.length();
+    if(r>H_SUB.wmax){w.scale(H_SUB.wmax/r,w);r=H_SUB.wmax}
+    reach=Math.max(reach,(s+r*b.boundingRadius)*H_DT);
+  }
+  const n=Math.min(H_SUB.most,Math.ceil(reach/H_SUB.reach)||1);
+  for(let i=0;i<n;i++)hWorld.step(H_DT/n);
+}
 function hMotion(J,dt){
   J.clock+=Math.min(.06,dt);
   while(J.clock>=H_DT-1e-9){
-    hWorld.step(H_DT);J.clock-=H_DT;hWatch(J);
+    hStep(J);J.clock-=H_DT;hWatch(J);
     // Compare net travel over a short interval. Tiny contact-solver chatter
     // between stacked rails should not keep the player waiting for a new puzzle.
     let moved=false;
@@ -25440,7 +25685,7 @@ function rbScore(t){
 function rbStart(){
   if(G.mode!=='play'||R.action||rvMoving())return false;
   G.mode='rebuild';G.modeT=0;document.body.classList.add('cinema');
-  deselect();hideGuide();clearSelectionHalo();R.tool=false;R.hint=null;R.hover=null;R.pending=null;rvShow();
+  deselect();hideGuide();clearSelectionHalo();R.tool=false;R.hint=null;R.hover=null;R.aim=null;R.pending=null;rvShow();
   $('#redoBtn').classList.remove('nudge');
   for(const p of G.pieces)if(p.pos){
     p.pos=null;liftEdge(p);
@@ -25702,6 +25947,7 @@ function rbFinish(){
 
 async function boot(checkpoint) {
   const H=await hRestore();const L=H.frontier;G.frontier=L;G.clock=loadClock(L);
+  hBuildFences();
   hBottomLoad();
   if(H.pending)hLandPending(H.pending);
   await yieldScene();
@@ -25790,7 +26036,7 @@ const paperSession=viaPaper ? {
 } : null;
 
 // test hooks (harmless in production)
-window.__bp = { paper:paperSession, revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks, MUD, PRINTS, WALKERS, PFLY, DRIPS, hCrown, hScanBottom, hMudDraw, hMudAdd, hLeaveStart, hBottomAfter, hWalker, hWalkerTick, crownOf: rvCrown, slabGeometry }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
+window.__bp = { paper:paperSession, revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks, MUD, PRINTS, WALKERS, PFLY, DRIPS, hCrown, hScanBottom, hMudDraw, hMudAdd, hLeaveStart, hBottomAfter, hWalker, hWalkerTick, crownOf: rvCrown, slabGeometry, planHint: rvPlanHint, H_SUB }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
   manual(v) { MANUAL = v; last = performance.now(); },
   advance(sec, fps = 60) { const n = Math.max(1, Math.round(sec * fps)); for (let i = 0; i < n; i++) if (!G.paused) tick(1 / fps); renderer.render(scene, camera); },
   render() { renderer.render(scene, camera); } };

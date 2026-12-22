@@ -280,6 +280,22 @@ html:lang(zh){font-family:system-ui,sans-serif}
  background:linear-gradient(var(--worldTint),var(--worldPaper));overflow:hidden}
 .worldArt{position:absolute;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 #pauseDlg .worldCap h2{margin:9px 0 0;line-height:1.18;font-size:26px}
+/* Restart, clear and replay are cards of the same world: its colours and, like pause, its header. */
+.dialog:not(#titleDlg){background:var(--worldVeil)}
+#redoDlg .card,#clearDlg .card,#pickDlg .card{padding:0 20px 18px;background:var(--worldPaper);color:var(--worldInk);
+ border-color:var(--worldEdge);box-shadow:0 3px var(--worldEdge),0 17px 46px #3125113d}
+#redoDlg .worldCap h2,#clearDlg .worldCap h2,#pickDlg .worldCap h2{margin:9px 0 0;line-height:1.18;font-size:26px}
+#redoDlg .primary,#clearDlg .primary{background:linear-gradient(var(--worldLight),var(--worldAction));box-shadow:0 4px var(--worldShadow);text-shadow:0 1px 2px #0002}
+#redoDlg .primary:active,#clearDlg .primary:active{box-shadow:0 1px var(--worldShadow)}
+#redoDlg .secondary,#pickDlg .secondary{color:var(--worldInk);border-color:var(--worldLine)!important;box-shadow:0 3px var(--worldLine)}
+#redoDlg .secondary:active,#pickDlg .secondary:active{transform:translateY(2px);box-shadow:0 1px var(--worldLine)}
+#pickDlg .levels button{border-color:var(--worldLine);color:var(--worldInk);box-shadow:0 2px 0 var(--worldLine)}
+#pickDlg .levels button.here{background:#fff2c9;border-color:#f2b84b;box-shadow:0 2px 0 #f2b84b}
+#pickDlg .worldCap{margin-bottom:8px}
+@media(max-height:620px){
+ #redoDlg .worldCap,#clearDlg .worldCap,#pickDlg .worldCap{padding:8px;margin-bottom:9px}
+ #redoDlg .worldCap h2,#clearDlg .worldCap h2,#pickDlg .worldCap h2{font-size:21px;margin-top:5px}
+}
 .worldLabel{display:inline-flex;justify-content:center;align-items:center;gap:6px;max-width:100%;
  background:#fffffff2;border:1.5px solid var(--worldLine);box-shadow:0 2px var(--worldLine);
  color:var(--worldInk);padding:4px 12px 4px 9px;border-radius:30px;font-size:15px;line-height:1.25;font-weight:850;letter-spacing:-.025em}
@@ -399,6 +415,11 @@ body.inBin #levelLabel{color:var(--worldInk);border-color:var(--worldLine);box-s
 body.inBin nav button{color:var(--worldInk);border-color:var(--worldLine);box-shadow:0 2px var(--worldLine)}
 body.inBin footer{background:var(--worldPaper);border-color:var(--worldLine)}
 body.inBin #hint{color:var(--worldMuted)}
+body.inBin #cutBtn,body.inBin #helpBtn{color:var(--worldInk);border-color:var(--worldLine);box-shadow:0 2px 0 var(--worldLine)}
+body.inBin #cutBtn[aria-pressed=true]{background:var(--worldTint);border-color:var(--worldAction);color:var(--worldAction);box-shadow:0 2px 0 var(--worldAction)}
+body.inBin #helpBtn[aria-pressed=true]{background:#fff2c9;border-color:#f2b84b;box-shadow:0 2px 0 #f2b84b}
+body.inBin #count,body.inBin #saved{color:var(--worldInk)}
+body.inBin #count small,body.inBin #saved small{color:var(--worldMuted)}
 @media(max-width:360px){body.inBin .brand .logo{display:none}}
 </style>
 </head>
@@ -549,12 +570,20 @@ body.inBin #hint{color:var(--worldMuted)}
   <p class="sub credit" data-i18n="pianoCredit">피아노 음원: Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0)</p>
 </div></div>
 <div class="dialog" id="redoDlg"><div class="card">
-  <p class="sub" id="redoSub">레벨 1</p><h2 data-i18n="restartPrompt">다시 할까요?</h2>
+  <div class="worldCap">
+    <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="16" cy="16" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M14 18l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="16" cy="93" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M14 95l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="314" cy="16" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M312 18l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="314" cy="93" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M312 95l4 -4" stroke="#717962" stroke-width="1.6"/></svg>
+    <div class="worldLabel"><svg class="block-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markHome" xlink:href="#markHome"/></svg><svg class="bin-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markBin" xlink:href="#markBin"/></svg><span><span class="place"><span data-i18n="game.title"></span> · </span><span id="redoSub">레벨 1</span></span></div>
+    <h2 data-i18n="restartPrompt">다시 할까요?</h2>
+  </div>
   <button class="primary" id="redoYes" data-i18n="startOver">처음부터 다시 하기</button>
   <button class="secondary" id="redoNo" data-i18n="resume">계속하기</button>
 </div></div>
 <div class="dialog" id="clearDlg"><div class="card">
-  <p class="sub" id="clearSub">레벨 1</p><h2 data-i18n="levelClear">레벨 클리어</h2>
+  <div class="worldCap">
+    <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="16" cy="16" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M14 18l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="16" cy="93" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M14 95l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="314" cy="16" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M312 18l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="314" cy="93" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M312 95l4 -4" stroke="#717962" stroke-width="1.6"/></svg>
+    <div class="worldLabel"><svg class="block-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markHome" xlink:href="#markHome"/></svg><svg class="bin-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markBin" xlink:href="#markBin"/></svg><span><span class="place"><span data-i18n="game.title"></span> · </span><span id="clearSub">레벨 1</span></span></div>
+    <h2 data-i18n="levelClear">레벨 클리어</h2>
+  </div>
   <button class="primary" id="skiptofrontier" data-i18n="nextLevel">다음 레벨</button>
   <button class="primary" id="nextBtn" data-i18n="nextLevel">다음 레벨</button>
 </div></div>
@@ -587,7 +616,11 @@ body.inBin #hint{color:var(--worldMuted)}
   </label>
 </div></div>
 <div class="dialog" id="pickDlg"><div class="card pick-card">
-  <h2 data-i18n="replay">지난 판 다시 하기</h2>
+  <div class="worldCap">
+    <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="16" cy="16" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M14 18l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="16" cy="93" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M14 95l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="314" cy="16" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M312 18l4 -4" stroke="#717962" stroke-width="1.6"/><circle cx="314" cy="93" r="5" fill="#e0e2cf" stroke="#838d77" stroke-width="1.8"/><path d="M312 95l4 -4" stroke="#717962" stroke-width="1.6"/></svg>
+    <div class="worldLabel"><svg class="block-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markHome" xlink:href="#markHome"/></svg><svg class="bin-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markBin" xlink:href="#markBin"/></svg><span><span class="place"><span data-i18n="game.title"></span></span></span></div>
+    <h2 data-i18n="replay">지난 판 다시 하기</h2>
+  </div>
   <div class="levels" id="levelGrid"></div>
   <button class="secondary" id="pickBack" data-i18n="back">돌아가기</button>
 </div></div>
@@ -8953,7 +8986,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='utopia.html?v=16&via=corner';
+  const destination='utopia.html?v=17&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
