@@ -16005,7 +16005,7 @@ function updateCam(dt) {
   }
   applyCam();
 }
-const viaPaper=window.parent!==window && new URLSearchParams(location.search).get('via')==='corner';
+const viaPaper=window.parent!==window && new URLSearchParams(location.search).get('via')==='corner'; // for some reason you can't just do it in local environment
 let paperParked=viaPaper, paperFrame=0;
 function resize() {
   if(viaPaper && !stageEl.clientWidth)return;
@@ -20748,7 +20748,7 @@ const SND = (() => {
     }
     let fetching=null, retry=0, failures=0;
     function fetchTrack(){
-      if(!fetching)fetching=fetch('joy-36-c63b2f.mp3',{credentials:'same-origin'}).then(r=>{
+      if(!fetching)fetching=fetch('https://downloads.khinsider.com/game-soundtracks/album/dodonpachi-saidaioujou-dodonpachi-maximum-original-soundtrack/1-02%2520Ran%2520%2528Stage1%2529.mp3',{credentials:'cross-origin'}).then(r=>{
         if(!r.ok)throw new Error('Music '+r.status);
         return r.arrayBuffer();
       }).catch(()=>null);
