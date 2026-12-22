@@ -23924,16 +23924,18 @@ function hWalker(r,cs,M){
   const p0=V3(),q0=new THREE.Quaternion(),s0=V3();M.decompose(p0,q0,s0);
   root.position.copy(p0);root.quaternion.copy(q0);root.scale.setScalar(cs);
   for(const o of [...legs,...arms])o.scale.setScalar(.001);
-  // where it goes: down off the pile on the side it came out, round it, and away
+  // Where it goes: down off the pile on the side it came out, in short hops over what is under it,
+  // then round the outside of everything that has fallen, never through it, and away.
   const Z=TOWER.Z,b=HEAP.bounds,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,size=Math.max(r.w,r.h)*cs*.5;
   const g1=hOutside(V3(p0.x,0,p0.z-Z),.9+size);g1.y=0;
   const side=g1.x>cx+.3?1:g1.x<cx-.3?-1:(Math.random()<.5?-1:1),path=[];
-  if(g1.z>cz-.5)path.push(V3(side>0?b.x1+1.3+size:b.x0-1.3-size,0,cz));
+  const X=side>0?b.x1+1.3+size:b.x0-1.3-size; // the lane just outside the pile on that side
+  if(g1.z>b.z0-.5)path.push(V3(X,0,g1.z),V3(X,0,b.z0-1.3-size)); // out to it, and along it past the far end
   path.push(V3(cx+side*rand(3.5,6),0,b.z0-rand(16,22)),V3(cx+side*rand(18,30),0,b.z0-rand(110,130)));
   g1.z+=Z;for(const q of path)q.z+=Z;
-  const yaw=Math.atan2(path[0].x-g1.x,path[0].z-g1.z),dist=p0.distanceTo(g1);
-  const w={r,cs,root,body,slab,face,legs,arms,shadow,mats:[limbMat,armMat,sm],state:'hop',t:0,p0,q0,g1,
-    qUp:new THREE.Quaternion().setFromAxisAngle(UP,yaw),heading:yaw,dur:clamp(dist/2.4,.6,1.3),hop:.25+.08*dist,
+  const hops=hHopsDown(p0,g1,size),yaw=Math.atan2(g1.x-p0.x,g1.z-p0.z);
+  const w={r,cs,root,body,slab,face,legs,arms,shadow,mats:[limbMat,armMat,sm],state:'hop',t:0,p0,q0,g1,hops,hi:0,
+    qUp:new THREE.Quaternion().setFromAxisAngle(UP,yaw),heading:yaw,
     path,seg:0,phase:0,step:0,v:rand(.75,.9),home:V3(cx,0,cz+Z),pp:{seed:Math.random(),cells:r.cells,m:{root}}};
   w.drip=(n,k)=>{
     FL.tag='pile';
@@ -23941,6 +23943,37 @@ function hWalker(r,cs,M){
     FL.tag=null;
   };
   return w;
+}
+// Down off the pile to the dirt at 'to': short hops, each landing on whatever is under it there and
+// each arc high enough to clear what lies between, with room for the block itself.
+function hHopsDown(from,to,size){
+  const Z=TOWER.root.position.z;
+  const top=(x,z)=>{ // the highest thing under (x,z); the dirt if nothing
+    _rf.set(x,40,z-Z);_rt.set(x,-.1,z-Z);
+    return hWorld.raycastClosest(_rf,_rt,_ro,_rr)&&_rr.body!==hSoil?Math.max(0,_rr.hitPointWorld.y):0;
+  };
+  // all of it, not just its middle: the highest point anywhere under the block
+  const ring=[[0,0]];for(let k=0;k<8;k++)ring.push([Math.cos(k*Math.PI/4)*size,Math.sin(k*Math.PI/4)*size]);
+  const under=(x,z)=>{let m=0;for(const [dx,dz] of ring)m=Math.max(m,top(x+dx,z+dz));return m};
+  const d=Math.hypot(to.x-from.x,to.z-from.z),n=Math.max(1,Math.ceil(d/1.6)),hops=[],room=.12;
+  let a=from.clone();
+  // still down among the others: first it squeezes up onto them, then it can hop
+  const out=under(a.x,a.z)+room;
+  if(out>a.y+.05){const up=V3(a.x,out,a.z);hops.push({from:a,to:up,h:.1,dur:clamp(.3+(out-a.y)*.25,.32,.75)});a=up;}
+  for(let i=1;i<=n;i++){
+    const u=i/n,x=lerp(from.x,to.x,u),z=lerp(from.z,to.z,u),b=V3(x,0,z);
+    // it lands on top of whatever it comes down onto, including what it would brush on the way in
+    if(i<n)for(const t of [1,.95,.9])b.y=Math.max(b.y,under(lerp(a.x,x,t),lerp(a.z,z,t)));
+    let h=.22;
+    for(let k=1;k<12;k++){
+      const t=k/12,need=under(lerp(a.x,b.x,t),lerp(a.z,b.z,t))+room-lerp(a.y,b.y,t);
+      h=Math.max(h,need/(4*t*(1-t)));
+    }
+    const len=Math.hypot(b.x-a.x,b.z-a.z);
+    hops.push({from:a,to:b,h:Math.min(h,4),dur:clamp(.34+len*.22+Math.min(h,4)*.12,.42,1.15)});
+    a=b;
+  }
+  return hops;
 }
 const _wd=V3(),_we=new THREE.Euler(),_wf=V3(),_wa=V3();
 // Where a walker will be over the next T seconds, as 1-unit strips of z with the x it covers.
@@ -23973,11 +24006,14 @@ function hWalkerYield(w){
 }
 function hWalkerTick(w,dt){
   const {root,body,cs}=w;w.t+=dt;
-  if(w.state==='hop'){ // off the pile and down onto the dirt
-    const u=Math.min(1,w.t/w.dur);
-    root.position.lerpVectors(w.p0,w.g1,u);root.position.y=lerp(w.p0.y,0,u*u)+w.hop*4*u*(1-u);
-    root.quaternion.slerpQuaternions(w.q0,w.qUp,smooth(u));
-    if(u>=1){w.state='rest';w.t=0;root.position.y=0;w.shadow.visible=true;SND.squelch&&SND.squelch(.55);w.drip(5,1.4)}
+  if(w.state==='hop'){ // off the pile and down onto the dirt, a hop at a time over what is in the way
+    const H=w.hops[w.hi],u=Math.min(1,w.t/H.dur);
+    root.position.lerpVectors(H.from,H.to,u);root.position.y=lerp(H.from.y,H.to.y,u)+H.h*4*u*(1-u);
+    if(!w.hi)root.quaternion.slerpQuaternions(w.q0,w.qUp,smooth(u));
+    if(u>=1){
+      if(++w.hi<w.hops.length){w.t=0;SND.squelch&&SND.squelch(.3);w.drip(2,.8);}
+      else{w.state='rest';w.t=0;root.position.y=0;w.shadow.visible=true;SND.squelch&&SND.squelch(.55);w.drip(5,1.4)}
+    }
   }else if(w.state==='rest'){ // flattened where it fell, it gets its legs back under it
     const u=Math.min(1,w.t/1.1);
     body.scale.set(1+.12*(1-u),.76+.24*smooth(u),1+.12*(1-u));
