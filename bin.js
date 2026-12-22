@@ -2245,12 +2245,13 @@ const BINW = { entering: null, stash: null, ask: null, idle: 0, tap: null, offer
   visited: !!(readRecord('bp.bin.visited') || readRecord('bp.bin.cutKnown')),
   seen: !!readRecord('bp.bin.filmSeen') };
 function stageWhole(r,isCustomColor) { const p = newPiece({ cells: r.cells, w: r.w, h: r.h, color: andor(isCustomColor,r.color,PALETTE[r.color]), hasFace: r.face !== false, canCut: true, texSeed: r.ts || 1, extras: {} }); buildModel(p); return p; }
-function stagePart(r,isCustomColor) {
+function stagePart(r,isCustomColor,isPartOfPuzzle) {
+  const whatcolor = andor(isCustomColor,r.color,andor(isPartOfPuzzle,'#808080',PALETTE[r.color]))
   const parts = partsFor(r.cells, r.axis, r.ck), pt = parts[r.idx]; if (!pt) return null;
-  const src = { cells: r.cells, w: r.w, h: r.h, texSeed: r.ts || 1, color: andor(isCustomColor,r.color,PALETTE[r.color]) };
+  const src = { cells: r.cells, w: r.w, h: r.h, texSeed: r.ts || 1, color: whatcolor };
   const geo = slabGeometry(src), sl = sliceBlock(src, geo, r.axis, r.ck, parts, 0.4); geo.dispose();
-  const topTex = pieceTopTexture(src, new THREE.Color(andor(isCustomColor,r.color,PALETTE[r.color]))); topTex.repeat.set(1 / r.w, 1 / r.h); topTex.offset.set(0.5, 0.5); topTex._refs = 0;
-  const p = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: andor(isCustomColor,r.color,PALETTE[r.color]), ...recFaceOpts(r, parts), isPart: true, canCut: false, side: pt.side, x0: pt.x0, y0: pt.y0, cut: { axis: r.axis, k: r.ck, srcCells: r.cells, srcW: r.w, srcH: r.h, idx: r.idx, texSeed: r.ts || 1 }, texSeed: r.ts || 1, cutAt: -40 , extras: {}});
+  const topTex = pieceTopTexture(src, new THREE.Color(whatcolor)); topTex.repeat.set(1 / r.w, 1 / r.h); topTex.offset.set(0.5, 0.5); topTex._refs = 0;
+  const p = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: whatcolor, ...recFaceOpts(r, parts), isPart: true, canCut: false, side: pt.side, x0: pt.x0, y0: pt.y0, cut: { axis: r.axis, k: r.ck, srcCells: r.cells, srcW: r.w, srcH: r.h, idx: r.idx, texSeed: r.ts || 1 }, texSeed: r.ts || 1, cutAt: -40 , extras: {}});
   buildModel(p, { geo: sl[r.idx].geo, topTex }); tornRim(p, pt, src, r.axis, r.ck, sl[r.idx].loops, 'old'); sl.forEach((s, i) => { if (i !== r.idx) s.geo.dispose(); });
   return p;
 }
@@ -2264,7 +2265,7 @@ function dullEyes(p, dull) { if (p.m) for (const pu of p.m.pupils) for (const ch
 function makeRescuePieces(R, walkIn) {
   clearPieces();
   G.pieces = R.P.bodies.map((b, i) => {
-    const rec = bodyRecord(b, R.T, i), p = rec.axis ? stagePart(rec,false) : stageWhole(rec,false);
+    const rec = bodyRecord(b, R.T, i), p = rec.axis ? stagePart(rec,false,true) : stageWhole(rec,false);
     p.canCut = !rec.axis && b.canCut !== false; p.block = p.id; p.body = i;
     p.state = 'rack'; p.mood = p.isPart && p.hasFace ? 'hurt' : 'gloom'; p.sc = 0.5;
     wearBinBlock(p); dullEyes(p, true);

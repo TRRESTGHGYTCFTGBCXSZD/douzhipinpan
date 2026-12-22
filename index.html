@@ -2987,7 +2987,7 @@ function surfAt(x, z) { return overBoardXZ(x, z) ? BOARD.surf : 0; }
 
 /* ---------- 12. level setup ---------- */
 function newPiece(o) {
-  return Object.assign({ id: G.nextId++, pos: null, discarded: false, state: 'rack', wp: V3(), sc: 0.6, heading: 0, seed: Math.random() * 10, mood: 'hope', tmpMood: null, tmpUntil: 0, blinkIn: rand(0.5, 3), look: null, canCut: false, isPart: false, hasFace: true }, o);
+  return Object.assign({ id: G.nextId++, pos: null, discarded: false, state: 'rack', wp: V3(), sc: 0.6, heading: 0, seed: Math.random() * 10, mood: 'hope', tmpMood: null, tmpUntil: 0, blinkIn: rand(0.5, 3), look: null, canCut: false, isPart: false, hasFace: true, extras:{} }, o);
 }
 function clearPieces() {
   clearSelectionHalo();

@@ -19,6 +19,7 @@ Can be cut infinitely. For Example:
 ## QOL
 - Puzzle select also includes the last unsolved level, removing the need of solving the puzzle.
 - Bin's entrance condition uses last unsolved level, removing the requirment of post-20 stages.
+- Already Cut pieces in bin puzzles are turned to gray, indicating that you cannot cut.
 
 ## Misc. Changes
 - Custom Colored Pieces
