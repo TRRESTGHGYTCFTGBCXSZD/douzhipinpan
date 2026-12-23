@@ -26076,6 +26076,12 @@ const H_DT=1/75,H_SUB={drag:.1,vmax:16,wmax:8,reach:.055,most:8,deep:.06};
 // any point of a body still moves fast the tick is cut into parts small enough for a rail to stop.
 // Up to 8 parts (4 let the far corner of a spinning tray go .14 in one part, more than half a floor); a corner
 // that would still go further than 8 parts cover has its spin held back for that tick.
+const H_WAIT={last:20,unseen:16,speed:1.5,calm:.3}; // (the wait at the time limit, see hMotion)
+function hInTheAir(J){ // a loose part that touches nothing and is not at rest
+  const on=new Set();for(const c of hWorld.contacts){on.add(c.bi);on.add(c.bj)}
+  for(const e of J.bodies){const b=e.body;if(b.sleepState!==PHYS.Body.SLEEPING&&!on.has(b)&&b.velocity.lengthSquared()>.25)return true}
+  return false;
+}
 function hTame(b){ // one body, before a tick: held back by the air, its spin held down. Returns how far any point of it then gets.
   const far=H_SUB.most*H_SUB.reach/H_DT,v=b.velocity,w=b.angularVelocity,R=b.boundingRadius;
   let s=v.length();
@@ -26092,6 +26098,9 @@ function hStep(J){
   const n=Math.min(H_SUB.most,Math.ceil(reach/H_SUB.reach)||1);
   for(let i=0;i<n;i++)hWorld.step(H_DT/n);
   hFlopHold();
+  // (when a part of the pile last moved fast: see the wait at the time limit, hMotion)
+  if(J.t<(J.busyAt??-9))J.busyAt=-9;
+  for(const e of J.bodies)if(e.body.velocity.lengthSquared()>H_WAIT.speed*H_WAIT.speed){J.busyAt=J.t;break}
 }
 // A contact is pushed apart by a share of its depth every step, so a tick cut into 8 parts pushes 8 times as hard.
 // For a blow that is right: it has only gone as deep as it could travel in one part. But two parts already lying
@@ -26138,6 +26147,13 @@ function hMotion(J,dt){
     if(J.leaving)hLeaveCam(J,dt);else hFollow(dt,'drop');
   }
   let due=J.t>12+(J.late||0);
+  // The time is up, and something is still on its way down the pile. Made fast now it stopped dead where it was, in
+  // the air more often than not, and hung there. It is given the time to come down: until nothing has moved fast
+  // for a moment (not just at this instant: at the top of a bounce a thing is slow) and nothing is in the air (one
+  // that has only just slipped off an edge is slow too). What only creeps or trembles where it lies is not waited
+  // for, and nothing for ever: after 20 seconds the pile is made fast as it is, as it was after 12. (Settled out of
+  // sight, hSettleNow, the page stands still for all of it: there, after 16.)
+  if(due&&J.t<(J.instant?H_WAIT.unseen:H_WAIT.last)&&(J.t-(J.busyAt??-9)<H_WAIT.calm||hInTheAir(J)))due=false;
   if((J.quiet>.42&&!J.leaving?.it)||due){
     // One that has come down may lie under something still loose, or hold it up. Made fast like that, the thing
     // would hang in the air once it has got up and gone. So first it gets out from under it, and that comes to
