@@ -3239,32 +3239,88 @@ function setupLevel(L, cast = null) {
 }
 
 /* ---------- 13. intro: the crowd ---------- */
+/* The way in, looked at beforehand: every block keeps its own size away from the tower and the tray, and is never
+   where another one is at the same moment. Same sums as updateRun and placeRunner: change them together. */
+const RUN_STEP = 1 / 20, RUN_LONG = 160;
+// Follow one try step by step, a disc on each of its cells, against what stands in the way and everyone already
+// placed. Gives up as soon as it is no better than the best so far (`worst`: seconds spent inside something).
+function runTry(p, R, line, taken, worst) {
+  const sc = G.rackScale, m = p.cells.length * 2, r = sc * 0.66 + 0.05, reach = 0.5 * Math.hypot(p.w, p.h) * sc, T = (INSET + 1.3) / 2, B = BOARD.S / 2 + 0.05;
+  const a = new Float32Array(RUN_LONG * m), c = new Float32Array(RUN_LONG * 2), { X, Z, D } = line, L = R.L;
+  const inBox = (x, z, cz, half) => Math.hypot(Math.max(0, Math.abs(x) - half), Math.max(0, Math.abs(z - cz) - half)) < r;
+  let n = 0, bad = 0, j = 1, dist = 0, skid = -1, from = 0, h = 0, trip = 0, fell = false, done = false, left = 12;
+  for (; n < RUN_LONG; n++) {
+    const t = n * RUN_STEP; let x = p.spot.x, z = p.spot.z;
+    if (done) { if (!left--) break; h *= 0.7; }
+    else {
+      if (t >= R.d0) {
+        if (skid < 0) {
+          let v = R.v; if (R.trip && !fell && dist >= R.trip.at) fell = true;
+          if (fell && trip < R.trip.dur) { trip += RUN_STEP; v *= trip < 0.42 ? 0.55 : 0.05; }
+          dist = Math.min(L, dist + v * RUN_STEP); if (dist >= L - 1.5) { skid = 0; from = dist; }
+        } else { skid += RUN_STEP; const k = easeOut(skid / 0.5); dist = lerp(from, L, k); if (k >= 1) done = true; }
+      }
+      while (j < D.length - 1 && D[j] < dist) j++;
+      const len = Math.max(1e-6, D[j] - D[j - 1]), k = clamp((dist - D[j - 1]) / len), tx = (X[j] - X[j - 1]) / len, tz = (Z[j] - Z[j - 1]) / len;
+      const w = skid < 0 && t > R.d0 ? Math.sin((G.time + t) * 4.2 + p.seed * 3) * 0.16 * (1 - dist / L * 0.8) : 0;
+      x = lerp(X[j - 1], X[j], k) + tz * w; z = lerp(Z[j - 1], Z[j], k) - tx * w;
+      h = lerpAngle(h, Math.atan2(tx, tz) * (skid < 0 ? 1 : 1 - easeOut(skid / 0.5)), clamp(RUN_STEP * 9));
+    }
+    const cs = Math.cos(h), sn = Math.sin(h), at = n * m; let hit = 0; c[n * 2] = x; c[n * 2 + 1] = z;
+    for (let i = 0; i < m; i += 2) {
+      const [u, v] = p.cells[i / 2], e = (u + 0.5 - p.w / 2) * sc, f = (v + 0.5 - p.h / 2) * sc, ax = x + e * cs + f * sn, az = z - e * sn + f * cs;
+      a[at + i] = ax; a[at + i + 1] = az; if (inBox(ax, az, TOWER.Z, T) || inBox(ax, az, 0, B)) hit = 3;
+    }
+    for (let q = 0; q < taken.length && !hit; q++) {
+      const o = taken[q], k = Math.min(n, o.n - 1); if (Math.hypot(x - o.c[k * 2], z - o.c[k * 2 + 1]) > reach + o.reach + 2 * r) continue;
+      for (let i = 0; i < m && !hit; i += 2) for (let l = k * o.m; l < (k + 1) * o.m; l += 2) if (Math.hypot(a[at + i] - o.a[l], a[at + i + 1] - o.a[l + 1]) < 2 * r - 0.02) { hit = 1; break; }
+    }
+    bad += hit * RUN_STEP; if (bad >= worst) return null;
+  }
+  return { a, c, n, m, reach, bad };
+}
+function runLine(points) { // where it goes, and how far it has run at each point
+  const n = points.length, X = new Float32Array(n), Z = new Float32Array(n), D = new Float32Array(n);
+  for (let i = 0; i < n; i++) { X[i] = points[i].x; Z[i] = points[i].z; if (i) D[i] = D[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); }
+  return { X, Z, D };
+}
+function planRuns(late) {
+  const lay = G.layout, S = lay.S, sc = G.rackScale, r = Math.random, taken = [], rank = { '-1': 0, '1': 0 };
+  // Whoever stands furthest in goes first, and the two sides of the tower take turns.
+  const order = G.pieces.slice().sort(lay.portrait ? (a, b) => Math.abs(a.spot.x) - Math.abs(b.spot.x) || b.spot.z - a.spot.z
+    : (a, b) => (b.spot.z + b.h * sc / 2) - (a.spot.z + a.h * sc / 2) || a.spot.x - b.spot.x);
+  for (const p of order) {
+    const side = lay.portrait && Math.abs(p.spot.x) >= 0.4 ? Math.sign(p.spot.x) : rank[1] <= rank[-1] ? 1 : -1, n = rank[side]++;
+    const half = 0.5 * Math.hypot(p.w, p.h) * sc; let best = null, run = null;
+    for (let t = 0; t < 40 && !(best && best.bad === 0); t++) { // roll again until it is clear; the later the try, the wider it ranges
+      const loose = 1 + t * 0.05, passX = side * ((INSET + 1.3) / 2 + half + 0.2 + r() * 1.3 * loose);
+      const z0 = TOWER.Z - rand(16, 30) * loose, x0 = passX + side * rand(-0.5, 3.5);
+      const pts = [V3(x0, 0, z0), V3(passX, 0, TOWER.Z - 3.4), V3(passX, 0, TOWER.Z + 3.4)];
+      if (lay.portrait) {
+        const lane = side * (Math.max(S / 2, lay.regionW / 2 - 0.35) + half * 0.92 + 0.12 + r() * 0.4 * loose);
+        pts.push(V3(lane, 0, -S / 2 - 1.6), V3(lane, 0, S / 2 + 0.2), V3(lerp(lane, p.spot.x, 0.12), 0, Math.max(S / 2 + 0.6, p.spot.z - 0.5)));
+      } else {
+        const col = Math.max(p.spot.x, S / 2 + half * 0.9 + 0.15);
+        pts.push(V3(lerp(passX, col, 0.55), 0, -S / 2 - 6), V3(col, 0, -S / 2 - 2), V3(p.spot.x, 0, Math.max(-S / 2 - 1.4, p.spot.z - 1.8)));
+      }
+      pts.push(V3(p.spot.x, 0, p.spot.z));
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), line = runLine(curve.getPoints(60)), L = line.D[60];
+      const d0 = n * rand(0.16, 0.24) * loose + r() * 0.12 + late, trip = r() < 0.3 && t < 25 ? { at: L * rand(0.3, 0.6), dur: 0.72, t: -1 } : null;
+      const R = { curve, L, v: L / (rand(3.5, 4.0) - (trip ? 0.5 : 0)), d0, trip, dist: 0, skid: -1, skidFrom: 0, sweat: r() < 0.45, lastStep: 0 };
+      const got = runTry(p, R, line, taken, best ? best.bad : Infinity); if (got) { best = got; run = R; }
+    }
+    run.L = run.curve.getLength(); p.run = run; p.wp.copy(run.curve.points[0]); taken.push(best);
+  }
+}
 function startIntro(fromTitle) {
   G.mode = 'intro'; G.modeT = 0; G.introCamStarted = false; document.body.classList.add('cinema');
   G.clock++; saveClock(); binLevelStart(); // one more attempt: everything in the bin is one step older
-  const lay = G.layout, S = lay.S;
   for (const p of G.pieces) {
     p.state = 'run'; p.sc = G.rackScale; p.fade = 1;
-    const sp = p.spot; const r = Math.random;
-    const x0 = lay.portrait ? rand(-8, 8) + sp.x * 0.3 : sp.x + rand(-7, 7), z0 = TOWER.Z - rand(16, 32);
-    const side0 = Math.abs(x0) < 0.4 ? (r() < 0.5 ? -1 : 1) : Math.sign(x0), pass = V3(side0 * rand(3.3, 4.6), 0, TOWER.Z); // round the tower
-    let pts;
-    if (lay.portrait) {
-      let side = Math.sign(sp.x); if (Math.abs(sp.x) < 0.4) side = r() < 0.5 ? -1 : 1;
-      const lane = side * (S / 2 + 0.8 + r() * 0.45);
-      pts = [V3(x0, 0, z0), pass, V3(lerp(pass.x, lane, 0.55), 0, -S / 2 - 7 - r() * 3), V3(lane, 0, -S / 2 - 1.2), V3(lane, 0, S / 2 + 0.05), V3(sp.x, 0, sp.z)];
-    } else {
-      pts = [V3(x0, 0, z0), pass, V3(lerp(pass.x, sp.x, 0.6) + rand(-1, 1), 0, -S / 2 - 7 - r() * 3), V3(sp.x + rand(-.4, .4), 0, sp.z - 2.2), V3(sp.x, 0, sp.z)];
-    }
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); curve.arcLengthDivisions = 300;
-    const Lc = curve.getLength();
-    const late = fromTitle === 'tower' ? 0.5 : 0, d0 = rand(0.0, 0.55) + late, Ta = rand(3.6, 4.6) + late;
-    const trip = r() < 0.33 ? { at: Lc * rand(0.3, 0.6), dur: 0.72, t: -1 } : null;
-    const v = Lc / (Ta - d0 - (trip ? trip.dur * 0.7 : 0));
-    p.run = { curve, L: Lc, v, d0, trip, dist: 0, skid: -1, skidFrom: 0, sepX: 0, sepZ: 0, sweat: r() < 0.45, lastStep: 0 };
-    p.wp.copy(pts[0]); p.heading = 0; p.phase = r() * TAU; setMood(p, 'run');
+    p.heading = 0; p.phase = Math.random() * TAU; setMood(p, 'run');
     p.m.root.visible = true;
   }
+  planRuns(fromTitle === 'tower' ? 0.5 : 0);
   // newcomers that come close to the bin stop and stare at it for a moment; the fuller it is, the longer they stand
   G.binCued = false;
   const nBin = BINS.items.length;
@@ -3304,8 +3360,7 @@ function placeRunner(p, adv, dt) {
   const pt = R.curve.getPointAt(u), tg = R.curve.getTangentAt(Math.min(0.999, u + 0.001));
   const sideX = tg.z, sideZ = -tg.x;
   const weave = (R.skid < 0 && G.modeT > R.d0) ? Math.sin(G.time * 4.2 + p.seed * 3) * 0.16 * (1 - u * 0.8) : 0;
-  p.wp.set(pt.x + sideX * weave + R.sepX, 0, pt.z + sideZ * weave + R.sepZ);
-  R.sepX *= Math.exp(-dt * 2.5); R.sepZ *= Math.exp(-dt * 2.5);
+  p.wp.set(pt.x + sideX * weave, 0, pt.z + sideZ * weave);
   const want = Math.atan2(tg.x, tg.z) * (R.skid < 0 ? 1 : 1 - easeOut(R.skid / 0.5));
   p.heading = lerpAngle(p.heading, want, clamp(dt * 9));
   if (G.modeT >= R.d0) {
@@ -3324,14 +3379,6 @@ function arrive(p) {
     for (let i = 0; i < 2; i++) spawn('sweat', p.wp.clone().add(V3((i ? 0.35 : -0.35) * p.w * p.sc, 0.55, -p.h * p.sc * 0.3)), V3((i ? 1 : -1) * rand(0.5, 1.1), rand(1.8, 2.6), rand(-0.4, 0.1)), 0.6, 0.2, { g: 8 });
   }
   else SND.pant && SND.pant(p);
-}
-function separation(dt) {
-  const runners = G.pieces.filter(p => p.state === 'run' && p.run && p.run.skid < 0 && G.modeT > p.run.d0);
-  for (let i = 0; i < runners.length; i++) for (let j = i + 1; j < runners.length; j++) {
-    const a = runners[i], b = runners[j]; const ra = Math.max(a.w, a.h) * a.sc * 0.5, rb = Math.max(b.w, b.h) * b.sc * 0.5;
-    const dx = b.wp.x - a.wp.x, dz = b.wp.z - a.wp.z, d = Math.hypot(dx, dz) || 0.01, min = (ra + rb) * 0.92;
-    if (d < min) { const push = (min - d) * 0.5, nx = dx / d, nz = dz / d; a.run.sepX -= nx * push; a.run.sepZ -= nz * push * 0.4; b.run.sepX += nx * push; b.run.sepZ += nz * push * 0.4; }
-  }
 }
 
 /* ---------- 14. per-frame piece animation ---------- */
@@ -7260,7 +7307,6 @@ function updateGame(dt) {
     return;
   }
   if (G.mode === 'intro') {
-    separation(dt);
     if (G.modeT > G.introCamAt && !G.introCamStarted) { G.introCamStarted = true; camMove(G.camGame, 3.55, smoother); }
     let done = true; for (const p of G.pieces) { if (p.state === 'run') { updateRun(p, dt); done = false; } else if (p.state === 'pant' && p.pantT < 0.9) done = false; }
     if (done && G.introCamStarted && G.camT >= 1) introDone();
