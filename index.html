@@ -7314,7 +7314,11 @@ const SND = (() => {
   }
   function graph() {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.18;
-    master = ctx.createGain(); master.gain.value = on ? 0.95 : 0; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = on ? 0.95 : 0;
+    // last stop before the speaker: leaves everything under 0.8 alone and rounds off what would be cut flat at 1
+    const half = ctx.createGain(), roof = ctx.createWaveShaper(), shape = new Float32Array(4097); half.gain.value = 0.5;
+    for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); shape[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18)); }
+    roof.curve = shape; master.connect(half); half.connect(roof); roof.connect(ctx.destination);
     bus = ctx.createGain(); bus.gain.value = 1; bus.connect(comp); comp.connect(master);
     const verb = ctx.createConvolver(); verb.buffer = makeIR(1.25, 3.2); const vg = vgain = ctx.createGain(); vg.gain.value = 0.22; verb.connect(vg); vg.connect(comp);
     // inside the steel bin everything rings a little: two short combs off the effects bus, only turned up down there
@@ -7350,11 +7354,15 @@ const SND = (() => {
       delay.connect(gain(feedback)).connect(delay);
       delay.connect(gain(.17)).connect(closed);
     }
+    // Only the bin needs these two branches. While they are joined up they are worked out all the time, heard or not.
+    const B = bus, T = tinIn, M = master; let joined = true;
+    musicRoom.bin = v => { if (v === joined) return; joined = v; if (v) { closed.connect(M); B.connect(T); } else { closed.disconnect(); B.disconnect(T); } };
+    musicRoom.bin(false);
   }
   function init() {
     if (ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-    try { ctx = new AC(); } catch (e) { return false; }
+    try { ctx = new AC({ latencyHint: 'balanced' }); } catch (e) { return false; }
     ctx.addEventListener('statechange', audioStateChanged);
     graph(); return true;
   }
@@ -7500,6 +7508,22 @@ const SND = (() => {
   function panOf(p) { if (!p || !p.m) return 0; const v = p.m.root.getWorldPosition(V3()).project(camera); return clamp(v.x * 0.8, -0.9, 0.9); }
   function binPan() { const v = BIN.root.position.clone().project(camera); return clamp(v.x * 0.8, -0.9, 0.9); }
   function distGain(p) { if (!p || !p.m) return 1; const d = camera.position.distanceTo(p.m.root.getWorldPosition(V3())); return clamp(2.2 / (1 + d * 0.11), 0, 1.3); }
+  // Footsteps: eight of them, made once. Building each step out of nine nodes cost more than the music does.
+  let steps = null, stepsFor = null;
+  async function bakeSteps() {
+    if (stepsFor === ctx) return;
+    const home = stepsFor = ctx, list = [];
+    for (let i = 0; i < 8; i++) {
+      const o = new OfflineAudioContext(1, Math.ceil(home.sampleRate * 0.1), home.sampleRate), save = { ctx, bus, verbIn, VOL }, f = 2300 + i / 7 * 900;
+      ctx = o; bus = o.destination; verbIn = o.createGain(); VOL = MULT.step;
+      try {
+        noise(0, 0.002, 0.03, 0.22, 'bandpass', f, f * 0.8, 2.4, { wet: 0 });
+        tone('sine', f * 0.28, f * 0.2, 0, 0.002, 0.04, 0.12, { wet: 0 });
+      } finally { ({ ctx, bus, verbIn, VOL } = save); }
+      list.push(await o.startRendering());
+    }
+    if (ctx === home) steps = list;
+  }
   function limit(key, max, win) { const t = performance.now(); const a = recent[key]; while (a.length && t - a[0] > win) a.shift(); if (a.length >= max) return false; a.push(t); return true; }
   const ready = () => ctx && on && (ctx.state === 'running' || (window.OfflineAudioContext && ctx instanceof OfflineAudioContext));
   const voice = p => 1 + ((p && p.seed) || 0) % 1 * 0.35 - (p ? (p.cells.length - 5) * 0.03 : 0);
@@ -8006,6 +8030,17 @@ const SND = (() => {
     suspend: suspendAudio, resume: resumeAudio,
     step(p, vol = 1) {
       if (!ready() || !limit('step', 9, 70)) return; const t = now() + Math.random() * 0.012; const g = distGain(p) * vol; if (g < 0.02) return; const pan = panOf(p);
+      if (steps) { // one ready-made sound, through this block's own volume and side
+        let l = p && p.stepLane;
+        if (!l || l.ctx !== ctx) {
+          l = { ctx, g: ctx.createGain(), p: ctx.createStereoPanner ? ctx.createStereoPanner() : null }; if (p) p.stepLane = l;
+          if (l.p) { l.g.connect(l.p); l.p.connect(bus); } else l.g.connect(bus);
+        }
+        l.g.gain.setValueAtTime(g * 1.12, t); if (l.p) l.p.pan.setValueAtTime(pan, t);
+        const s = ctx.createBufferSource(); s.buffer = steps[Math.random() * 8 | 0]; s.playbackRate.value = voice(p); s.connect(l.g); s.start(t);
+        return;
+      }
+      bakeSteps().catch(() => {}); // until they are ready, the old way
       const f = (2300 + Math.random() * 900) * voice(p);
       noise(t, 0.002, 0.03, 0.22 * g, 'bandpass', f, f * 0.8, 2.4, { pan, wet: 0.04 });
       tone('sine', f * 0.28, f * 0.2, t, 0.002, 0.04, 0.12 * g, { pan, wet: 0.03 });
@@ -8363,6 +8398,8 @@ const SND = (() => {
     inside(on) {
       if (!ctx || !musicRoom) return;
       if (on) { warmCalls(); warmBinSounds(); }
+      const room = musicRoom; clearTimeout(room.late);
+      if (on) room.bin(true); else room.late = setTimeout(() => room.bin(false), 1500); // after it has faded out
       const t = now();
       musicRoom.open.gain.setTargetAtTime(on ? 0 : 1, t, .075);
       musicRoom.closed.gain.setTargetAtTime(on ? 1 : 0, t, .075);
@@ -9073,7 +9110,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='utopia.html?v=23&via=corner';
+  const destination='utopia.html?v=24&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
