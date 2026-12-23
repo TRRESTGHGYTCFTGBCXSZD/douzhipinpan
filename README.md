@@ -16,8 +16,11 @@ Can be cut infinitely. For Example:
 <img src="markdown_stuff/goldpiece_cut1.png" alt="Golden Piece being cut" width="320"/>
 <img src="markdown_stuff/goldpiece_cut2.png" alt="The Same Piece of Golden Piece, being cut again" width="320"/>
 
-### Zena Pieces
-(UPCOMING) No 2 Zena pieces can touch each other, including diagonally. it cannot be cut, since this piece is gray.
+### Zena's Realm
+(UPCOMING) There's a new realm called Zena's Realm, where Zena Pieces live here. Strangely, those pieces repel each other, since those pieces are magnetic.
+
+#### Zena Pieces
+No 2 Zena pieces can touch each other, including diagonally. it cannot be cut, since this piece is gray.
 There's a variant called Red Zena Pieces and Blue Zena pieces, but as we know, opposite poles attract, same poles repel.
 
 ## QOL
