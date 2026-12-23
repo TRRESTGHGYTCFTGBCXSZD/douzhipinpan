@@ -23640,6 +23640,10 @@ function rvTick(dt){
 const PHYS=window.CANNON;
 const hWorld=new PHYS.World({gravity:new PHYS.Vec3(0,-17,0),allowSleep:true});
 hWorld.broadphase=new PHYS.SAPBroadphase(hWorld);
+// The broadphase sorts its list of bodies only when the last step has left it marked, and a ray cast in between
+// (a drop looking for where it lands, one leaving the pile looking for its way) takes the mark away. A body added
+// after that went into the next step unsorted, and that step could miss what it touched. Mark the list at every addition.
+hWorld.addEventListener('addBody',()=>{hWorld.broadphase.dirty=true});
 hWorld.solver.iterations=13;
 hWorld.defaultContactMaterial.friction=.5;
 hWorld.defaultContactMaterial.restitution=.05;
