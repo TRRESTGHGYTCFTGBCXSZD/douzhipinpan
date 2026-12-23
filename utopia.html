@@ -20953,10 +20953,14 @@ const SND = (() => {
     return { load, play, get ok() { return !!bufs; } };
   })();
 
-  /* Utopia — Ode to Joy. One 36-bar performance in 6/8, including the pickup
-     and the final two answering notes. Keep playing across launches and spills. */
+  /* Utopia — Ode to Joy. One 78-bar performance in 6/8: ten bars of lone
+     footfalls, the 34-bar march, sixteen bars of variation, then the march's
+     second half again under the full orchestra and choir, and the two
+     answering notes. The file repeats its first SEAM seconds at the end, with
+     the last chord still ringing under them, so a lap runs on to there and
+     picks up at SEAM. Keep playing across launches and spills. */
   const MUSIC = (() => {
-    const BAR = 2 * 60 / 128, LOOP = 36 * BAR, LEVEL = .47;
+    const BAR = 2 * 60 / 128, LOOP = 78 * BAR, LEAD = .12, SEAM = 1.9, LEVEL = .6;
     let buffer = null, loading = false, playing = false, source = null, mix = null;
     let since = 0, volume = 1, rise = .08;
     const room = () => {
@@ -20981,14 +20985,14 @@ const SND = (() => {
     function launch() {
       if (!playing || !buffer || source) return;
       const s = ctx.createBufferSource();
-      s.buffer = buffer; s.loop = true; s.loopStart = 0; s.loopEnd = LOOP;
+      s.buffer = buffer; s.loop = true; s.loopStart = SEAM; s.loopEnd = SEAM + LOOP;
       s.connect(room()); source = s;
       since = ctx.currentTime + .035; fade(volume, rise);
       s.start(since);
     }
     let fetching=null, retry=0, failures=0;
     function fetchTrack(){
-      if(!fetching)fetching=fetch('joy-36-c63b2f.mp3',{credentials:'same-origin'}).then(r=>{
+      if(!fetching)fetching=fetch('joy-78-a4414d.mp3',{credentials:'same-origin'}).then(r=>{
         if(!r.ok)throw new Error('Music '+r.status);
         return r.arrayBuffer();
       }).catch(()=>null);
@@ -21008,12 +21012,7 @@ const SND = (() => {
         try { if(ctx.sampleRate>32000 && window.OfflineAudioContext)
           decoder=new OfflineAudioContext(2,1,32000); }catch{}
         const b=await decoder.decodeAudioData(data);
-        if (b.duration < LOOP) throw new Error('Short score');
-        const end=Math.round(LOOP*b.sampleRate), len=Math.round(.035*b.sampleRate);
-        for(let ch=0;ch<b.numberOfChannels;ch++){
-          const d=b.getChannelData(ch);
-          for(let i=1;i<=len;i++)d[end-i]*=(i-1)/len;
-        }
+        if (b.duration < SEAM + LOOP) throw new Error('Short score');
         buffer=b;launch();
       } catch {
         retry=Date.now()+(++failures===1?3000:30000);
@@ -21031,18 +21030,24 @@ const SND = (() => {
     function restart(dur = .4) { stop(); start(dur); }
     // The short piano rewards still follow the harmony under the cursor.
     const harmony = [
+      'D','D','D','D','D','D','D','D','D','D',
       'D','S7', 'D','D','7','V','D','GD','D','7',
       'D','D','7','V','D','GD','7','D',
+      '7','D','7','D','M7','DE','BE','S7',
+      'D','D','7','V','D','GD','7','D',
+      'D','GD','DM','D7','BG','7D','D7','V7',
+      'Dd','GD','FG','BE','BG','7D','7D','D7',
       '7','D','7','D','M7','DE','BE','S7',
       'D','D','7','V','D','GD','7','D', '7D','D'
     ];
     const chords = {
       D:[37,56,61,65], V:[32,56,60,63], 7:[32,54,60,63], S:[32,56,61,63],
-      G:[42,58,61,66], M:[39,54,58,63], E:[39,55,61,63], B:[46,53,58,61]
+      G:[42,58,61,66], M:[39,54,58,63], E:[39,55,61,63], B:[46,53,58,61],
+      F:[41,56,60,65], d:[35,59,61,65]
     };
     function chord(kind) {
       if (!ctx || !PIANO.ok || !source) return false;
-      const t=ctx.currentTime+.01, pos=(Math.max(0,t-since-.09)%LOOP)/BAR;
+      const t=ctx.currentTime+.01, pos=(Math.max(0,t-since-LEAD)%LOOP)/BAR;
       const bar=harmony[Math.floor(pos)], sym=bar[Math.floor((pos%1)*bar.length)];
       const [bass,...notes]=chords[sym], full=kind==='full';
       if (full) PIANO.play(bass,t,.5,2,musicIn);
@@ -21053,7 +21058,7 @@ const SND = (() => {
     function preview(t) {
       if (!buffer) return;
       const s=ctx.createBufferSource(), g=ctx.createGain();
-      s.buffer=buffer; s.loop=true; s.loopEnd=LOOP; g.gain.value=LEVEL;
+      s.buffer=buffer; s.loop=true; s.loopStart=SEAM; s.loopEnd=SEAM+LOOP; g.gain.value=LEVEL;
       s.connect(g); g.connect(musicRoom.open); s.start(t);
     }
     return { start, stop, restart, fade, chord, preview, BAR,
@@ -25982,7 +25987,7 @@ RB.tick=function(dt){
   if(rbOnce('cam',C+.55))camMove(G.camGame,1.35,smoother);
   rbScore(t);
   if(rbOnce('mstop',1.4))SND.musicStop();
-  if(rbOnce('music',C+1.5))SND.musicRestart(.4); // the tune starts again from the top, for the new board
+  if(rbOnce('music',C+1.5))SND.musicRestart(.08); // the tune starts again from the top, for the new board
   if(SHAKE.a>0)SHAKE.a*=Math.exp(-dt*6.5);
   if(t>=RB.END)rbFinish();
 };
@@ -26000,7 +26005,7 @@ function rbFinish(){
   BIG.visible=false;setLight(1);SHAKE.a=0;
   for(const f of RB.frags.concat(RB.chips))if(!f.gone){scene.remove(f.m);f.m.traverse(o=>{if(o.geometry&&!o.userData.shared)o.geometry.dispose()})}RB.frags=[];RB.chips=[];rbDropBroken();
   if(!RB.done.has('done'))rbRenewed();
-  if(!RB.done.has('music')){RB.done.add('music');SND.musicRestart(.4)}
+  if(!RB.done.has('music')){RB.done.add('music');SND.musicRestart(.08)}
   if(RB.planks.length){for(const e of RB.planks){scene.remove(e.m);e.m.geometry.dispose()}RB.planks=[]}
   G.mode='play';G.modeT=0;document.body.classList.remove('cinema');
   for(const p of G.pieces)if(p.state==='rack')setMood(p,baseRackMood(p));
