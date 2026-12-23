@@ -24041,7 +24041,7 @@ function hSpillMoving(J,it,extra){
   for(let i=0;i<3+Math.min(3,e);i++)DRIPS.push({at:G.time+.45+i*rand(.3,.6),p:at(.05,rand(-span,span)),ci:r.color,s:rand(.05,.075)});
 }
 // Where a drop from the pile comes down: on a board on its way, or on the dirt.
-const _rf=new PHYS.Vec3(),_rt=new PHYS.Vec3(),_rr=new PHYS.RaycastResult(),_ro={skipBackfaces:true,collisionFilterMask:~4};
+const _rf=new PHYS.Vec3(),_rt=new PHYS.Vec3(),_rr=new PHYS.RaycastResult(),_ro={skipBackfaces:true,collisionFilterMask:~28}; // (not the fences (4), nor what is there only for one coming down off the pile (8), nor that one itself (16))
 function hDropPath(d){
   const Z=TOWER.root.position.z,p=d.p.clone(),q=V3(),v=d.v.clone(),h=.1;
   for(let t=0;t<1.8;t+=h){
@@ -24295,13 +24295,17 @@ function hLeaveTick(J,dt){
 function hLeaveStand(J,S){
   const it=S.it,row=J.batch[it.li],k=row.items.indexOf(it),slab=it.obj.children[0];
   it.obj.updateMatrixWorld(true);
-  const M=new THREE.Matrix4().multiplyMatrices(it.obj.matrixWorld,it.pm||slab.matrix);
-  it.body.removeEventListener('collide',hOnHit);hWorld.removeBody(it.body);
+  const pm=(it.pm||slab.matrix).clone(),M=new THREE.Matrix4().multiplyMatrices(it.obj.matrixWorld,pm);
+  // Out of its place it is still what it was, a block lying loose on the pile: its body stays, and it comes down
+  // like one. (While the pile is settled out of sight there is nothing to see fall: then it is simply down.)
+  const fall=!J.instant;
+  it.body.removeEventListener('collide',hOnHit);if(!fall)hWorld.removeBody(it.body);
   J.bodies.splice(J.bodies.indexOf(it),1);
   if(k>0){row.items.splice(k,1);row.rec.recs.splice(k-1,1);hPartsMemo.delete(row.rec)}
   J.pieceOf.delete(S.r);J.press.delete(S.r);J.pend.delete(S.r);
   hDisposeGroup(it.obj);S.it=null;
-  const w=hWalker(S.r,S.cs,M);WALKERS.push(w);S.walker=w;S.pp.m.root=w.root;
+  const w=hWalker(S.r,S.cs,M,fall);WALKERS.push(w);S.walker=w;S.pp.m.root=w.root;
+  if(fall)hFlopStart(w,it.body,pm);
   for(const q of J.bodies)q.body.wakeUp?.();
 }
 /* the yard, as the one who leaves has to deal with it */
@@ -24400,7 +24404,362 @@ function hWayOut(from,size){
   }
   return best.path;
 }
-function hWalker(r,cs,M){
+
+/* ---------- down the pile as a body ---------- */
+// Out of its place it used to stand up and hop down beside the pile, landing on air where a board stuck out. Now it
+// is what it is, a block lying loose up there, and comes down like one: it throws itself outwards, falls onto
+// whatever is really there, rolls and slides as far as that takes it, and lies still. A pile of boards is no slope:
+// nearly always that is a ledge or the shoulder of the pile, not the dirt (heaving itself on from there only left
+// it floundering). So where it lies it gets up, and goes the rest of the way in hops over the debris, as it used to
+// go all of it. Down on the dirt with a free way out, or on the new board, it rolls onto its feet where it is.
+// Hemmed in where it came out (boards lying on it, or close all round), it first goes up through them onto the top,
+// as it always did, and throws itself off from there. The same if a throw gets it nowhere (caught in a tray, or
+// in a hollow), or if what is still loose comes to lie on it: up out of that, once, and off from there.
+const H_FLOP={limit:7.5,wedge:.7,up:5,high:3.5,ray:{skipBackfaces:true,collisionFilterMask:~28}};
+const hLeaverYard={park:null,pkey:'',tray:null,tkey:'',gate:null};
+const _fm=new THREE.Matrix4(),_fi=new THREE.Matrix4(),_fs=V3(),_fone=V3(1,1,1),_ffr={p:V3(),q:new THREE.Quaternion()},_fp=V3();
+let hFlopClock=0;
+function hYardWall(r){ // an upright block over a rectangle of the yard, there for the one coming down only
+  const b=new PHYS.Body({mass:0,material:MAT.wreck,collisionFilterGroup:8,collisionFilterMask:16});
+  b.addShape(new PHYS.Box(new PHYS.Vec3((r[1]-r[0])/2,15,(r[3]-r[2])/2)));
+  b.position.set((r[0]+r[1])/2,15,(r[2]+r[3])/2-TOWER.Z);hWorld.addBody(b);return b;
+}
+// What it can run into in the yard. The fences that hold the pile back do not hold it: it may come down on the
+// board while nobody plays there (the tray is solid for it: floor and rails), never among the waiting blocks.
+function hLeaverYardSync(list){
+  const Y=hLeaverYard,drop=k=>{if(Y[k]){hWorld.removeBody(Y[k]);Y[k]=null}};
+  if(!list.length){drop('park');drop('tray');drop('gate');Y.pkey=Y.tkey='';return}
+  const {board,park}=hYard(),pk=park.join(),half=INSET/2+BOARD.rail;
+  if(Y.pkey!==pk){drop('park');Y.park=hYardWall(park);Y.pkey=pk}
+  const tk=hBoardThere()?G.N+':'+[...R.area].join():'';
+  if(Y.tkey!==tk){
+    drop('tray');Y.tkey=tk;
+    if(tk){
+      const b=new PHYS.Body({mass:0,material:MAT.tray,collisionFilterGroup:8,collisionFilterMask:16});
+      for(const s of hTrayShapes(G.N,[...R.area]))b.addShape(new PHYS.Box(new PHYS.Vec3(...s.h)),new PHYS.Vec3(...s.c));
+      b.position.set(0,0,-TOWER.Z);hWorld.addBody(b);Y.tray=b;
+      // one already lying where the board has just been put down: it is on it now
+      for(const w of list){const p=w.phys.position;if(Math.abs(p.x)<half+w.size&&Math.abs(p.z+TOWER.Z)<half+w.size){p.y+=BOARD.rail+.05;w.phys.wakeUp()}}
+    }
+  }
+  // while they play, the board is shut to it (unless it is on it already: then it gets up and off, see hFlopTick)
+  const shut=hBoardThere()&&!hBoardFree()&&!list.some(w=>{const p=w.phys.position;return Math.abs(p.x)<half+w.size+.3&&Math.abs(p.z+TOWER.Z)<half+w.size+.3});
+  if(shut){if(!Y.gate)Y.gate=hYardWall(board)}else drop('gate');
+}
+// Let go while still in something (where it came out, or set down on what has moved meanwhile), it is shot out of it
+// at several times the speed it ever throws itself with, and whatever it was in is flung the other way. For the
+// first moments after it is let go it keeps no more speed than it set off with. (After every tick of the world.)
+function hFlopHold(){
+  for(const w of WALKERS){
+    const c=w.cap;if(!c||!w.phys)continue;
+    if(w.fallT>c.until){w.cap=null;continue}
+    const v=w.phys.velocity,s=v.length(),a=w.phys.angularVelocity,r=a.length();
+    if(s>c.v)v.scale(c.v/s,v);
+    if(r>6)a.scale(6/r,a);
+  }
+}
+// Once a frame: the world moves for those coming down, unless the pile itself is moving (then its ticks carry them).
+function hFlopWorld(dt){
+  const list=WALKERS.filter(w=>w.state==='fall');
+  hLeaverYardSync(list);
+  if(!list.length)return;
+  const J=HEAP.job;
+  if(J&&(J.instant||(J.phase==='pack'&&!J.held)||((J.phase==='drop'||J.phase==='leave')&&J.bodies.length)))return;
+  hFlopClock+=Math.min(.06,dt);
+  while(hFlopClock>=H_DT-1e-9){
+    hFlopClock-=H_DT;let reach=0;
+    for(const w of list)reach=Math.max(reach,hTame(w.phys));
+    const n=Math.min(H_SUB.most,Math.ceil(reach/H_SUB.reach)||1);
+    for(let i=0;i<n;i++)hWorld.step(H_DT/n);
+    hFlopHold();
+  }
+}
+// Out of its place (still held as the wriggle held it). Free to throw itself off from where it is: it does. With
+// boards lying on it (it has only just heaved them up, and is still in among them), or with no way to throw itself:
+// up first. (Let go in among them it was not thrown: it was shot out by them, at twice the speed of any throw, and
+// then lay under them all the same.)
+function hFlopStart(w,b,pm){
+  // (it does not fall asleep: what touches it has to stay known, see hFlopLoaded)
+  b.collisionFilterGroup=16;b.collisionFilterMask=~4;b.allowSleep=false;b.walker=w;
+  Object.assign(w,{phys:b,pm,heaves:0,shrugs:0,fallT:0,sq:0,hitAt:-9,loadAt:-9,thrownAt:-9,stuck:0,cap:null,y00:b.position.y});
+  if(hFlopOn(w)>1&&hFlopUpFirst(w))return;
+  if(hFlopBegin(w))return;
+  if(!hFlopUpFirst(w))hFlopGiveUp(w);
+}
+// Up through what lies over it, onto the top (the first hop it always made); from there on as a body, see hFlopRise.
+// False: not from here (see below), and nothing has been done.
+function hFlopUpFirst(w){
+  const b=w.phys,J=HEAP.job,p0=w.root.position.clone(),top=Math.max(p0.y+.05,hFlopStand(w,p0)+.12);
+  // (Deep under the pile, with far more than a few boards over it: not up through all of that, as it used to shoot
+  // up through a whole tower. No further than a hop reaches.)
+  if(top-p0.y>H_FLOP.up)return false;
+  b.removeEventListener('collide',hFlopHit);b.type=PHYS.Body.KINEMATIC;if(b.world)hWorld.removeBody(b); // (out of the world meanwhile, and not a moving body)
+  if(J&&J.bodies)for(const e of J.bodies)e.body.wakeUp();
+  w.rise={from:p0,to:V3(p0.x,top,p0.z),dur:clamp(.3+(top-p0.y)*.25,.32,.75)};
+  w.q0=w.root.quaternion.clone();w.t=0;w.state='rise';w.rose=true;w.stuck=0;w.cap=null;w.body.scale.set(1,1,1);
+  hWalkerPose(w,false);return true;
+}
+// The highest thing of the pile anywhere under it as it will stand there (on its feet, turned the way it goes):
+// under the middle and the corners of each of its squares. (Looked for only under its middle and in a ring round
+// it, a board lying on one end of it was missed: it was set down inside that board, and shot out of it.)
+function hFlopStand(w,p){
+  const Z=TOWER.Z,r=w.r,cs=w.cs,c=Math.cos(w.heading),s=Math.sin(w.heading);let m=0;
+  for(const [x,z] of r.cells)for(const [i,k] of [[.5,.5],[.08,.08],[.92,.08],[.08,.92],[.92,.92]]){
+    const lx=(x+i-r.w/2)*cs,lz=(z+k-r.h/2)*cs,wx=p.x+lx*c+lz*s,wz=p.z-lx*s+lz*c;
+    _rf.set(wx,40,wz-Z);_rt.set(wx,-.1,wz-Z);
+    if(hWorld.raycastClosest(_rf,_rt,_ro,_rr)&&_rr.body!==hSoil)m=Math.max(m,_rr.hitPointWorld.y);
+  }
+  return m;
+}
+function hFlopTop(p,size){ // the highest thing of the pile anywhere over or under it: its middle and two rings round it
+  const Z=TOWER.Z;let m=0;
+  for(let k=-1;k<16;k++){
+    const r=k<0?0:k<8?size:size*.5,x=p.x+Math.cos(k*Math.PI/4+(k<8?0:.39))*r,z=p.z+Math.sin(k*Math.PI/4+(k<8?0:.39))*r;
+    _rf.set(x,40,z-Z);_rt.set(x,-.1,z-Z);
+    if(hWorld.raycastClosest(_rf,_rt,_ro,_rr)&&_rr.body!==hSoil)m=Math.max(m,_rr.hitPointWorld.y);
+  }
+  return m;
+}
+// Up through what lies over it (the first hop it always made), turning the right way up, and on from there as a body.
+function hFlopRise(w,dt){
+  const H=w.rise,u=Math.min(1,w.t/H.dur),b=w.phys;
+  w.root.position.lerpVectors(H.from,H.to,u);w.root.position.y=lerp(H.from.y,H.to.y,u)+.4*u*(1-u);
+  w.root.quaternion.slerpQuaternions(w.q0,w.qUp,smooth(u));
+  if(u>=1){
+    // its body, where it now stands (root = body frame x piece matrix)
+    w.root.updateMatrix();_fm.copy(w.root.matrix).multiply(_fi.copy(w.pm).invert()).decompose(_ffr.p,_ffr.q,_fs);
+    _ffr.p.z-=TOWER.Z;hPlace(b,_ffr);hWorld.addBody(b);w.rise=null;
+    hFlopBegin(w,true);
+  }
+  return hWalkerPose(w,false);
+}
+// A body from here on, thrown outwards. No way to throw itself: false (or, with `must`, it just drops where it is).
+function hFlopBegin(w,must){
+  const b=w.phys,k=hFlopPick(w,hFlopAim(w));
+  if(!k&&!must)return false;
+  b.type=PHYS.Body.DYNAMIC;b.velocity.set(0,0,0);b.angularVelocity.set(0,0,0);b.wakeUp();b.addEventListener('collide',hFlopHit);
+  Object.assign(w,{state:'fall',still:0,pause:.4,lowY:b.position.y,lowT:w.fallT,y0:b.position.y,thrown:null});
+  if(k)hFlopThrow(w,k);else{b.velocity.set(0,2,0);w.cap={until:w.fallT+.3,v:3.5}}
+  return true;
+}
+function hFlopSync(w){
+  const f=hFrameOf(w.phys,_ffr);
+  _fm.compose(_fp.set(f.p.x,f.p.y,f.p.z+TOWER.Z),f.q,_fone).multiply(w.pm);
+  _fm.decompose(w.root.position,w.root.quaternion,_fs);
+}
+// What is heard: a knock like any block's at every bump, the wet of it at the harder ones, its weight after a real fall.
+function hFlopHit(e){
+  const w=e.target.walker;if(!w)return;
+  const v=Math.abs(e.contact.getImpactVelocityAlongNormal());
+  if(v<1.2||G.time-w.hitAt<.16)return;
+  w.hitAt=G.time;
+  const p=e.target.position;
+  if(e.body.type!==PHYS.Body.DYNAMIC)SND.clack(clamp(v/7,.15,1),clamp(p.x/9,-.8,.8)); // (a loose one it lands on reports the knock itself)
+  if(v<2.2)return;
+  w.sq=Math.max(w.sq,clamp(v/6,.25,1));
+  if(v>=5.5&&SND.splat)SND.splat(w.pp,clamp(v/7,.8,1.3));
+  else if(v>=3)SND.squelch&&SND.squelch(clamp(.16+v*.07,.3,.55));
+  if(v>2.4&&hGroundAt(p.x,p.z+TOWER.Z)===0)w.drip(v>4?4:2,clamp(v/4,.6,1.4));
+}
+// Where it is trying to get to: the nearest way out of the pile from where it is now (as the hops did), and from
+// there the place to come down.
+function hFlopExit(w,at){ // from a place (world x, z): out of the pile if that is still in it, then where to come down
+  const Z=TOWER.Z;let g0=at;
+  if(hIn(at,hPileRect(.5+w.size))){g0=hOutside(V3(at.x,0,at.z-Z),.9+w.size);g0.y=0;g0.z+=Z}
+  let g1=hLandSpot(g0,w.size);
+  if(hGroundAt(g1.x,g1.z)>0&&!hBoardFree()){const o=hOutOf(g1,hYard().board,w.size);if(o)g1=o.q}
+  return g1;
+}
+function hFlopAim(w){const p=w.phys.position;return hFlopExit(w,V3(p.x,0,p.z+TOWER.Z))}
+// How far along a jump it gets before something is in the way (0 to 1), and how much lower it would come down.
+// (ox, oz, oy: the same jump for a point of it that far from its middle.)
+function hFlopProbe(w,dx,dz,vh,vu,ox=0,oz=0,oy=.12){
+  const p=w.phys.position,T=2*vu/17*2,N=10,x0=p.x+ox,y0=p.y+oy,z0=p.z+oz;let px=x0,py=y0,pz=z0;
+  for(let i=1;i<=N;i++){
+    const t=T*i/N,x=x0+dx*vh*t,y=y0+vu*t-8.5*t*t,z=z0+dz*vh*t;
+    _rf.set(px,py,pz);_rt.set(x,y,z);
+    if(hWorld.raycastClosest(_rf,_rt,H_FLOP.ray,_rr))return {free:(i-1+_rr.distance/Math.max(1e-6,_rf.distanceTo(_rt)))/N,drop:p.y-_rr.hitPointWorld.y};
+    px=x;py=y;pz=z;
+  }
+  return {free:1,drop:p.y-py};
+}
+// The way to throw itself: towards where it is making for if nothing stands there, else the nearest side that is
+// open and leads down. None: it is hemmed in. `need`: only a jump that takes it at least that much lower.
+function hFlopPick(w,g,need=0){
+  const Z=TOWER.Z,p=w.phys.position;
+  let ax=g.x-p.x,az=g.z-Z-p.z;const d=Math.hypot(ax,az);
+  if(d<1e-3){ax=1;az=0}else{ax/=d;az/=d}
+  // An ordinary heave, a harder one, a harder one still (the hops went up to 4 high): the one that gets it furthest
+  // down for the least effort.
+  const list=[];let lv=0;
+  for(const [u0,u1,h0,h1] of [[4.3,5,2.7,3.3],[6,6.6,3.3,3.8],[7.6,8.2,3.7,4.3],[8.4,9,4.6,5.4]].slice(0,need?4:3)){ // (the hardest only for a second try)
+    const vu=rand(u0,u1),vh=clamp(d/(2*vu/17),1.3,rand(h0,h1));
+    for(let deg=0;deg<360;deg+=30){
+      const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),dx=ax*c-az*s,dz=ax*s+az*c,r=hFlopProbe(w,dx,dz,vh,vu);
+      if(r.free<.3||r.drop<need)continue; // (the jump is watched for twice as long as it takes on level ground: .3 is past its top)
+      const score=r.free*2+clamp(r.drop,-1,5)*.6+c*.5-lv*.35;
+      if(score>1.1)list.push({dx,dz,vh,vu,score});
+    }
+    lv++;
+  }
+  // The best of them that is free for all of it, not just its middle: the same jump from the middle of each of its
+  // parts, and from over each (a board hanging over one end stops it just the same).
+  list.sort((a,b)=>b.score-a.score);
+  const b=w.phys,parts=b.shapeOffsets.map(o=>b.quaternion.vmult(o));
+  for(const k of list.slice(0,6)){
+    let ok=true;
+    for(const o of parts){
+      for(const up of [0,.45]){const r=hFlopProbe(w,k.dx,k.dz,k.vh,k.vu,o.x,o.z,o.y+up);if(r.free<.3||r.drop<need-1.5){ok=false;break}}
+      if(!ok)break;
+    }
+    if(ok)return k;
+  }
+  return null;
+}
+function hFlopThrow(w,k){
+  const b=w.phys,spin=rand(2.2,4.2);
+  b.wakeUp();b.velocity.set(k.dx*k.vh,k.vu,k.dz*k.vh);b.angularVelocity.set(k.dz*spin,rand(-.7,.7),-k.dx*spin); // over, head first
+  w.heaves++;w.still=0;w.pause=rand(.35,.75);w.lowY=b.position.y;w.lowT=w.fallT;w.sq=.6;
+  w.thrownAt=w.fallT;w.thrown={x:b.position.x,y:b.position.y,z:b.position.z,v:Math.hypot(k.vh,k.vu)};
+  w.cap={until:w.fallT+.3,v:w.thrown.v*1.2};
+  SND.squelch&&SND.squelch(.38);
+}
+// Is the way it would walk off free of what lies about? (As far as the edge of everything that has fallen.)
+function hFlopClear(w,at){
+  const path=hWayOut(hLandSpot(at,w.size),w.size),pile=hPileRect(.85+w.size),Z=TOWER.Z,r=w.size*.75;
+  let a=at;
+  for(const q of path){
+    const len=Math.hypot(q.x-a.x,q.z-a.z),n=Math.max(1,Math.ceil(len/.4)),ux=(q.x-a.x)/(len||1),uz=(q.z-a.z)/(len||1);
+    for(let i=0;i<=n;i++){
+      const t=i/n*len;if(a===at&&t<w.size+.25)continue; // (where it lies itself)
+      const x=a.x+ux*t,z=a.z+uz*t;
+      if(!hIn({x,z},pile))return true; // out in the open from here on
+      for(const o of [-r,0,r]){
+        _rf.set(x-uz*o,w.size*2+.9,z+ux*o-Z);_rt.set(x-uz*o,.02,z+ux*o-Z);
+        if(hWorld.raycastClosest(_rf,_rt,H_FLOP.ray,_rr)&&_rr.body!==hSoil&&_rr.hitPointWorld.y>.14)return false;
+      }
+    }
+    a=q;
+  }
+  return true;
+}
+// How much of what is still loose lies on it: the places where such a thing touches it from above. (Not what it
+// lies on itself. And not what only stands against its side: that stays where it is when the one lying there gets
+// up; taken for a load, it made it give up where it lay, with nothing on it at all.) Looked at every frame
+// (hFlopTick), and it counts for a quarter of a second: a thing at rest on another touches it one tick and not the next.
+function hFlopOn(w){
+  const b=w.phys;let n=0;
+  for(const c of hWorld.contacts){
+    const mine=c.bi===b,o=mine?c.bj:c.bj===b?c.bi:null;
+    if(!o||o.type!==PHYS.Body.DYNAMIC||o.walker)continue;
+    if((mine?c.ni.y:-c.ni.y)>.4)n++; // (the normal, from it towards the other, points up)
+  }
+  return n;
+}
+const hFlopLoaded=w=>w.fallT-w.loadAt<.25;
+// Under such a load it heaves once, towards its way out. That may free it. It is not pulled through anything.
+function hFlopShrug(w){
+  const b=w.phys,p=b.position,g=hFlopAim(w);let x=g.x-p.x,z=g.z-TOWER.Z-p.z;const l=Math.hypot(x,z)||1;
+  b.wakeUp();b.velocity.set(x/l*2.6,1.3,z/l*2.6);
+  w.shrugs=1;w.still=0;w.pause=.3;w.lowY=p.y;w.lowT=w.fallT;w.sq=.6;w.loadAt=-9;w.thrown=null;
+  SND.groan&&SND.groan(w.pp);
+  return hWalkerPose(w,false);
+}
+// Before the pile is made fast (hMotion): nothing loose is to be left lying on one that has come down. True: wait.
+function hFlopFree(){
+  let wait=false;
+  for(const w of WALKERS){
+    if(w.state!=='fall')continue;
+    if(hFlopOn(w))w.loadAt=w.fallT; // (as things are this very tick)
+    if(!hFlopLoaded(w))continue;
+    wait=true;
+    if(!w.shrugs)hFlopShrug(w);else hFlopOut(w);
+  }
+  return wait;
+}
+// It cannot get on as a body from where it lies. Still high up: up out of it (once) and off from there. Else, or
+// if that cannot be done from here: the rest of the way in hops.
+function hFlopOut(w){
+  if(!w.rose&&w.phys.position.y>H_FLOP.high&&hFlopUpFirst(w))return;
+  hFlopGiveUp(w);
+}
+function hFlopTick(w,dt){
+  const b=w.phys,p=b.position,Z=TOWER.Z;w.fallT+=dt;
+  // (should the physics ever throw it out of the world: on in hops from where it was last seen)
+  if(!(p.y>-2&&p.y<120&&Math.abs(p.x)<160&&Math.abs(p.z)<160))return hFlopGiveUp(w);
+  hFlopSync(w);
+  if(hFlopOn(w))w.loadAt=w.fallT;
+  w.sq=Math.max(0,w.sq-dt*5);const s=w.sq*.6;w.body.scale.set(1+.1*s,1-.2*s,1+.1*s); // flattened by a hard landing
+  const sp=b.velocity.length();
+  if(w.thrown&&w.fallT-w.thrownAt>=.12){ // a throw that got it nowhere (caught in a tray, or in a hollow)
+    const T=w.thrown;w.thrown=null;
+    if(sp<T.v*.4&&p.y-T.y<.5&&Math.hypot(p.x-T.x,p.z-T.z)<.7)w.stuck++;
+  }
+  w.still=sp<.45&&b.angularVelocity.length()<.9?w.still+dt:0;
+  const at=V3(p.x,0,p.z+Z),gy=hGroundAt(at.x,at.z),playing=gy>0&&!hBoardFree();
+  // Getting no lower any more: wedged between things and only shifting about there. That is as good as lying still.
+  if(p.y<w.lowY-.4){w.lowY=p.y;w.lowT=w.fallT}
+  const wedged=w.fallT-w.lowT>H_FLOP.wedge&&sp<2.5;
+  if(w.still<(playing?.12:w.pause)&&!wedged&&w.fallT<H_FLOP.limit)return hWalkerPose(w,false);
+  b.updateAABB();
+  const down=b.aabb.lowerBound.y<gy+.13;
+  if(playing||(down&&(gy>0||hFlopClear(w,at))))return hFlopUp(w,at);
+  if(w.fallT<H_FLOP.limit){
+    // With something still loose lying on it: first one heave to get out from under that. Still under it after
+    // that, and high up: not a throw from under it (that only flung about what lay on it); up out of it.
+    if(hFlopLoaded(w)){
+      if(!w.shrugs)return hFlopShrug(w);
+      if(!w.rose&&p.y>H_FLOP.high&&hFlopUpFirst(w))return;
+    }
+    // Still in the upper half of the way down (on a ledge of the spire), with a real drop within reach that is clear
+    // for the whole of it: again, up to three throws in all. Lower down it does not try again: on the shoulder of the
+    // pile that only left it floundering, and cost more time than it saved. Nor from where two throws got it nowhere.
+    // (Still up where it came out, on a top too wide to get off in one go: any throw towards its way out will do.
+    // Without that it got up there and hopped all the way down as it used to.)
+    const high=p.y>w.y00*.5;
+    if(w.stuck<2&&(!w.heaves||(w.heaves<3&&high))){
+      const k=hFlopPick(w,hFlopAim(w),3)||(w.y00-p.y<3&&p.y>H_FLOP.high?hFlopPick(w,hFlopAim(w)):null);
+      if(k){hFlopThrow(w,k);return hWalkerPose(w,false)}
+    }
+    // Still where it came out with boards over it, or caught where it lies with a long way down still to go: up out
+    // of it (once), and off from there.
+    if(!w.rose&&((w.y0-p.y<3&&hFlopTop(at,w.size)>b.aabb.upperBound.y+.3)||(w.stuck&&high&&p.y>H_FLOP.high))&&hFlopUpFirst(w))return;
+  }
+  // Up on the pile, or low down among what lies about: the rest of the way in hops over it, as it used to go.
+  return hFlopGiveUp(w);
+}
+function hFlopEnd(w){
+  const b=w.phys,J=HEAP.job;
+  b.removeEventListener('collide',hFlopHit);hWorld.removeBody(b);b.walker=null;w.phys=null;w.rise=null;w.body.scale.set(1,1,1);
+  if(J&&J.bodies&&J.bodies.length){ // what lay on it comes down (and is given the time to, if the wait for the pile is about to run out)
+    for(const e of J.bodies)e.body.wakeUp();
+    if(J.t>11)J.late=Math.max(J.late||0,J.t-12+1.2);
+  }
+}
+// Where it lies it rolls onto its feet (one small jump that turns it upright), then it rests and walks as before.
+function hFlopUp(w,at){
+  hFlopEnd(w);
+  const to=hLandSpot(at,w.size); // not across a rail, not among the waiting blocks
+  if(hGroundAt(to.x,to.z)>0&&!hBoardFree()){const o=hOutOf(to,hYard().board,w.size);if(o)to.copy(o.q)}
+  to.y=hGroundAt(to.x,to.z);
+  w.g1=V3(to.x,0,to.z);w.path=hWayOut(w.g1,w.size);w.seg=0;
+  const nx=w.path[0],yaw=Math.atan2(nx.x-to.x,nx.z-to.z);
+  w.q0=w.root.quaternion.clone();w.qUp=new THREE.Quaternion().setFromAxisAngle(UP,yaw);w.heading=yaw;
+  const from=w.root.position.clone(),len=Math.hypot(to.x-from.x,to.z-from.z);
+  w.hops=[{from,to,h:.28+w.size*.75+len*.1,dur:clamp(.5+len*.2+w.size*.1,.55,1.1)}];
+  w.hi=0;w.t=0;w.t0=false;w.off=false;w.state='hop';
+  return hWalkerPose(w,false);
+}
+// From where it lies up on the pile: up, and the rest of the way down in hops.
+function hFlopGiveUp(w){
+  if(w.phys)hFlopEnd(w);
+  const p0=w.root.position.clone(),g1=hFlopExit(w,V3(p0.x,0,p0.z)),yaw=Math.atan2(g1.x-p0.x,g1.z-p0.z);
+  w.g1=g1;w.path=hWayOut(g1,w.size);w.seg=0;w.hops=hHopsDown(p0,g1,w.size,5);
+  w.q0=w.root.quaternion.clone();w.qUp=new THREE.Quaternion().setFromAxisAngle(UP,yaw);w.heading=yaw;
+  w.hi=0;w.t=0;w.t0=false;w.off=false;w.state='hop';
+  return hWalkerPose(w,false);
+}
+function hWalker(r,cs,M,fall){
   const col=hTint(r,new THREE.Color(PALETTE[r.color])),root=new THREE.Group(),body=new THREE.Group();root.add(body);
   const geo=hSlabGeo(r),C=geo.attributes.color,P=geo.attributes.position,j=juiceColor(r.color);
   for(let i=0;i<C.count;i++){ // stained with what came out of it, most of all low down
@@ -24440,7 +24799,7 @@ function hWalker(r,cs,M){
   const Z=TOWER.Z,b=HEAP.bounds,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,size=Math.max(r.w,r.h)*cs*.5;
   const g0=hOutside(V3(p0.x,0,p0.z-Z),.9+size);g0.y=0;g0.z+=Z;
   const g1=hLandSpot(g0,size),path=hWayOut(g1,size);
-  const hops=hHopsDown(p0,g1,size),yaw=Math.atan2(g1.x-p0.x,g1.z-p0.z);
+  const hops=fall?[]:hHopsDown(p0,g1,size),yaw=Math.atan2(g1.x-p0.x,g1.z-p0.z); // (falling first: its hops are laid from where that ends)
   const w={r,cs,size,root,body,slab,face,legs,arms,shadow,mats:[limbMat,armMat,sm],state:'hop',t:0,p0,q0,g1,hops,hi:0,
     qUp:new THREE.Quaternion().setFromAxisAngle(UP,yaw),heading:yaw,
     path,seg:0,phase:0,step:0,v:rand(.75,.9),home:V3(cx,0,cz+Z),pp:{seed:Math.random(),cells:r.cells,m:{root}}};
@@ -24453,10 +24812,11 @@ function hWalker(r,cs,M){
 }
 // Down off the pile to the dirt at 'to': short hops, each landing on whatever is under it there and
 // each arc high enough to clear what lies between, with room for the block itself.
-function hHopsDown(from,to,size){
+function hHopsDown(from,to,size,reach){
   const Z=TOWER.root.position.z,{board,park}=hYard(),half=INSET/2;
+  let lid=40; // (with `reach`, for one that starts part of the way down: what stands higher than that over it, it does not climb)
   const top=(x,z)=>{ // the highest thing under (x,z); the dirt if nothing
-    _rf.set(x,40,z-Z);_rt.set(x,-.1,z-Z);
+    _rf.set(x,lid,z-Z);_rt.set(x,-.1,z-Z);
     let y=hWorld.raycastClosest(_rf,_rt,_ro,_rr)&&_rr.body!==hSoil?Math.max(0,_rr.hitPointWorld.y):0;
     // the yard is not in the physics: the tray of the board with its rails, and what stands in the waiting strip
     if(hBoardThere()&&Math.abs(x)<half+BOARD.rail&&Math.abs(z)<half+BOARD.rail)y=Math.max(y,Math.abs(x)<half&&Math.abs(z)<half?BOARD.surf:.4);
@@ -24468,10 +24828,12 @@ function hHopsDown(from,to,size){
   const under=(x,z)=>{let m=0;for(const [dx,dz] of ring)m=Math.max(m,top(x+dx,z+dz));return m};
   const d=Math.hypot(to.x-from.x,to.z-from.z),n=Math.max(1,Math.ceil(d/1.6)),hops=[],room=.12;
   let a=from.clone();
+  if(reach)lid=a.y+reach;
   // still down among the others: first it squeezes up onto them, then it can hop
   const out=under(a.x,a.z)+room;
   if(out>a.y+.05){const up=V3(a.x,out,a.z);hops.push({from:a,to:up,h:.1,dur:clamp(.3+(out-a.y)*.25,.32,.75)});a=up;}
   for(let i=1;i<=n;i++){
+    if(reach)lid=a.y+reach;
     const u=i/n,x=lerp(from.x,to.x,u),z=lerp(from.z,to.z,u),b=V3(x,i<n?0:hGroundAt(to.x,to.z),z);
     if(i<n&&(hIn(b,park,size+.3)||(hIn(b,board,size+.3)&&!(Math.abs(x)<half-size&&Math.abs(z)<half-size))))continue; // no stop among the waiting blocks or across a rail: the hop carries over
     // it lands on top of whatever it comes down onto, including what it would brush on the way in
@@ -24523,6 +24885,8 @@ function hWalkerYield(w){
 }
 function hWalkerTick(w,dt){
   const {root,body,cs}=w;w.t+=dt;
+  if(w.state==='fall')return hFlopTick(w,dt);
+  if(w.state==='rise')return hFlopRise(w,dt);
   if(w.state==='hop'){ // off the pile and down onto the dirt, a hop at a time over what is in the way
     const H=w.hops[w.hi],last=w.hi===w.hops.length-1;
     if(last&&!w.t0){ // the last one: is where it meant to come down still right?
@@ -24533,6 +24897,7 @@ function hWalkerTick(w,dt){
       }
       H.to.y=hGroundAt(H.to.x,H.to.z);
     }
+    if(!w.off&&H.to.y<hGroundAt(H.to.x,H.to.z))H.to.y=hGroundAt(H.to.x,H.to.z); // (the new board may be put down while it is in the air: it lands on it, not in it)
     const u=Math.min(1,w.t/H.dur);
     root.position.lerpVectors(H.from,H.to,u);root.position.y=lerp(H.from.y,H.to.y,u)+H.h*4*u*(1-u);
     if(!w.hi&&!w.off)root.quaternion.slerpQuaternions(w.q0,w.qUp,smooth(u));
@@ -24607,6 +24972,7 @@ function hWalkerPose(w,walk){
   return true;
 }
 function hWalkerGone(w){
+  if(w.phys)hFlopEnd(w);
   scene.remove(w.root);scene.remove(w.shadow);
   w.slab.geometry.dispose();w.face.geometry.dispose();w.shadow.geometry.dispose();for(const m of w.mats)m.dispose();
   hPrintSave();return false;
@@ -24641,6 +25007,7 @@ function hBottomLoad(){hMudLoad();hPrintLoad();hScanBottom();hMudDraw();hPrintDr
 /* every frame, whatever else is going on */
 const _ga=V3();
 function hAmbient(dt){
+  hFlopWorld(dt);
   for(let i=WALKERS.length-1;i>=0;i--)if(hWalkerTick(WALKERS[i],dt)===false)WALKERS.splice(i,1);
   for(let i=DRIPS.length-1;i>=0;i--){
     const d=DRIPS[i];if(G.time<d.at)continue;DRIPS.splice(i,1);
@@ -25645,8 +26012,15 @@ function hWatch(J){
 }
 // Keep the last moving frame on screen until all replacement batches are ready.
 function* hCollect(J){
+  // (One that left is still coming down: what has just fallen stays in the world until what replaces it is there,
+  // unmoving and solid for that one alone. Taken away at once, it would fall through the gap of these few frames.
+  // A group of its own, 32: it runs into these and also sees them where it looks for its way, as it sees the pile;
+  // the walls of the yard, 8, it runs into without seeing them.)
+  J.held=WALKERS.some(w=>w.state==='fall'||w.state==='rise');
   for(const e of J.bodies){
-    e.body.removeEventListener('collide',hOnHit);hWorld.removeBody(e.body);
+    e.body.removeEventListener('collide',hOnHit);
+    if(J.held){const b=e.body;b.type=PHYS.Body.STATIC;b.mass=0;b.updateMassProperties();b.velocity.setZero();b.angularVelocity.setZero();b.collisionFilterGroup=32;b.collisionFilterMask=16;b.aabbNeedsUpdate=true}
+    else hWorld.removeBody(e.body);
   }
   const levels=J.batch.map(({rec,items})=>({rec,frames:items.map(e=>hFrameOf(e.body))}));
   const changed=new Set(),loose=J.looseList||(J.loose?[{L:J.loose,ch:J.chunk}]:[]);
@@ -25681,7 +26055,8 @@ function* hCollect(J){
   for(const [holder,g] of pending){hDisposeGroup(holder.group);holder.group=g;TOWER.root.add(g)}
   if(changed.size)hAgeChunks();
   J.plan=null;
-  J.bodies=[];J.batch=[];hUpdateBounds();
+  for(const e of J.bodies)if(e.body.world)hWorld.removeBody(e.body);
+  J.bodies=[];J.batch=[];hUpdateBounds();J.held=false;
   J.phase='settle';J.t=0;
   if(!J.instant)hReachStart(J);
 }
@@ -25701,19 +26076,22 @@ const H_DT=1/75,H_SUB={drag:.1,vmax:16,wmax:8,reach:.055,most:8,deep:.06};
 // any point of a body still moves fast the tick is cut into parts small enough for a rail to stop.
 // Up to 8 parts (4 let the far corner of a spinning tray go .14 in one part, more than half a floor); a corner
 // that would still go further than 8 parts cover has its spin held back for that tick.
+function hTame(b){ // one body, before a tick: held back by the air, its spin held down. Returns how far any point of it then gets.
+  const far=H_SUB.most*H_SUB.reach/H_DT,v=b.velocity,w=b.angularVelocity,R=b.boundingRadius;
+  let s=v.length();
+  if(s>1){const k=Math.max(.5,1-H_SUB.drag*s*H_DT)*(s>H_SUB.vmax?H_SUB.vmax/s:1);v.scale(k,v);s*=k}
+  let r=w.length();
+  if(r>H_SUB.wmax){w.scale(H_SUB.wmax/r,w);r=H_SUB.wmax}
+  if(s+r*R>far){const k=Math.max(0,far-s)/(r*R);w.scale(k,w);r*=k}
+  return (s+r*R)*H_DT;
+}
 function hStep(J){
-  let reach=0;const far=H_SUB.most*H_SUB.reach/H_DT;
-  for(const e of J.bodies){
-    const b=e.body,v=b.velocity,w=b.angularVelocity,R=b.boundingRadius;
-    let s=v.length();
-    if(s>1){const k=Math.max(.5,1-H_SUB.drag*s*H_DT)*(s>H_SUB.vmax?H_SUB.vmax/s:1);v.scale(k,v);s*=k}
-    let r=w.length();
-    if(r>H_SUB.wmax){w.scale(H_SUB.wmax/r,w);r=H_SUB.wmax}
-    if(s+r*R>far){const k=Math.max(0,far-s)/(r*R);w.scale(k,w);r*=k}
-    reach=Math.max(reach,(s+r*R)*H_DT);
-  }
+  let reach=0;
+  for(const e of J.bodies)reach=Math.max(reach,hTame(e.body));
+  for(const w of WALKERS)if(w.phys&&w.phys.type===PHYS.Body.DYNAMIC)reach=Math.max(reach,hTame(w.phys)); // one that left and is still coming down
   const n=Math.min(H_SUB.most,Math.ceil(reach/H_SUB.reach)||1);
   for(let i=0;i<n;i++)hWorld.step(H_DT/n);
+  hFlopHold();
 }
 // A contact is pushed apart by a share of its depth every step, so a tick cut into 8 parts pushes 8 times as hard.
 // For a blow that is right: it has only gone as deep as it could travel in one part. But two parts already lying
@@ -25759,7 +26137,14 @@ function hMotion(J,dt){
     if(J.plan?.survey&&J.thud&&(J.pressDue&&since>.07||J.quiet<.1&&since>.3))hPress(J);
     if(J.leaving)hLeaveCam(J,dt);else hFollow(dt,'drop');
   }
-  if((J.quiet>.42&&!J.leaving?.it)||J.t>12)hKeep(J);
+  let due=J.t>12+(J.late||0);
+  if((J.quiet>.42&&!J.leaving?.it)||due){
+    // One that has come down may lie under something still loose, or hold it up. Made fast like that, the thing
+    // would hang in the air once it has got up and gone. So first it gets out from under it, and that comes to
+    // rest again (the wait for the pile is put off by a moment for it, twice at most).
+    if(!J.instant&&hFlopFree()){J.quiet=0;if(due)J.late=Math.max(J.late||0,J.t-12+1.2)}
+    else{J.late=0;hKeep(J)}
+  }
 }
 HEAP.tick=function(dt){
   const J=HEAP.job;if(!J)return;J.t+=dt;
@@ -25868,6 +26253,7 @@ function hDone(){
 function hSettleNow(){
   const J=HEAP.job;if(!J)return;
   J.instant=true;
+  for(const w of WALKERS)if(w.state==='fall'||w.state==='rise')hFlopGiveUp(w); // (one still coming down as a body: nothing is to be made fast lying on it)
   if(J.phase==='fly')hDropBodies(J);
   if(J.phase==='leave'){if(J.leaving?.it)hLeaveStand(J,J.leaving);J.phase='drop'}
   while(J.phase==='drop'){J.t+=1/30;hMotion(J,1/30)}
