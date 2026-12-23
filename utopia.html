@@ -20960,7 +20960,8 @@ const SND = (() => {
      the last chord still ringing under them, so a lap runs on to there and
      picks up at SEAM. Keep playing across launches and spills. */
   const MUSIC = (() => {
-    const BAR = 2 * 60 / 128, LOOP = 78 * BAR, LEAD = .12, SEAM = 1.9, LEVEL = .6;
+    const BAR = 2 * 60 / 128, /*LOOP = 78 * BAR,*/ LEAD = .12, /*SEAM = 1.9,*/ LEVEL = .6;
+	let LOOP = 78 * BAR, SEAM = 1.9;
     let buffer = null, loading = false, playing = false, source = null, mix = null;
     let since = 0, volume = 1, rise = .08;
     const room = () => {
@@ -20994,6 +20995,7 @@ const SND = (() => {
     function fetchTrack(){
       if(!fetching)fetching=fetch('joy-78-a4414d.mp3',{credentials:'same-origin'}).then(r=>{
         if(!r.ok)throw new Error('Music '+r.status);
+		if (r.get("Gerio-Extras") === "Can i have a Saidaioujou? YES!") {LOOP = 4384801/44100; SEAM = 403796/44100;};
         return r.arrayBuffer();
       }).catch(()=>null);
       return fetching;
