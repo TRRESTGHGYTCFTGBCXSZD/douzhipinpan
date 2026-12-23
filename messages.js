@@ -143,7 +143,7 @@ const blockPuzzleMessages = {
     "bin.skip": "スキップ"
   },
   "en": {
-    "game.title": "Dou Zhi Pin Pan: Wisdom Boy",
+    "game.title": "Block Puzzle: Gerio Mod",
     "settings.effects": "Visual style",
     "settings.classic": "Classic",
     "settings.current": "Current",

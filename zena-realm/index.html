@@ -50,8 +50,8 @@ body{position:fixed;inset:0}
 main{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:calc(8px + env(safe-area-inset-top)) clamp(12px,3.5vw,40px) 8px;
-  background:linear-gradient(#fffdf8,#fff4e2);border-bottom:1px solid var(--line);
-  box-shadow:0 2px 10px #b48a5a1f;position:relative;z-index:3}
+  background:linear-gradient(#fffdf880,#fff4e280);border-bottom:1px solid var(--line);
+  box-shadow:0 2px 10px #b48a5a1f;position:sticky;z-index:3;}
 .brand{display:flex;align-items:center;gap:9px;min-width:0}
 .logo{width:30px;height:30px;flex:none;filter:drop-shadow(0 2px 2px #c0704a40)}
 .bin-logo,body.inBin .block-logo{display:none}
@@ -67,11 +67,12 @@ nav button{width:42px;height:40px;border-radius:12px;border:1.5px solid #ead2b0;
 nav button:active{transform:translateY(2px);box-shadow:none}
 nav button:disabled{opacity:.35;cursor:default}
 nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#stage{position:relative;min-height:0;overflow:hidden;touch-action:none}
-#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#stage{position:relative;min-height:0;overflow:hidden;touch-action:none;inset:0;width:100%;height:100%}
+#scene{position:sticky;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#gui{position:sticky;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;pointer-events: none}
 footer{display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:8px clamp(12px,3.5vw,40px) calc(8px + env(safe-area-inset-bottom));
-  background:linear-gradient(#fff4e2,#fffdf8);border-top:1px solid var(--line);z-index:3;min-height:52px}
+  background:linear-gradient(#fff4e280,#fffdf880);border-top:1px solid var(--line);z-index:3;min-height:52px;}
 #hint{font-size:15px;font-weight:600;color:var(--ink2);word-break:keep-all;line-height:1.35;transition:opacity .25s;min-height:2.7em;display:flex;align-items:center}
 #hint.flash{color:#c2452c}
 .tools{display:flex;align-items:center;gap:10px;flex:none}
@@ -361,10 +362,11 @@ body #count small,body #saved small{color:var(--worldMuted)}
 <g id="markSky"><circle cx="33" cy="26" r="17" fill="#ffd956" stroke="#cb8326" stroke-width="3"/><path d="M33 2V6M10 26H6M60 26H56M14 8l4 5M51 8l-4 5" stroke="#e09b35" stroke-width="4" stroke-linecap="round"/><path d="M14 54a10 10 0 0 1 0-20 15 15 0 0 1 28-2 12 12 0 1 1 5 22Z" fill="white" stroke="#497ea0" stroke-width="3.2"/><path d="M24 40v3m12-3v3m-9 3q3 4 6 0" stroke="#45697e" stroke-width="3.2" stroke-linecap="round" fill="none"/></g>
 </defs></svg>
 <main>
+<section id="stage"><canvas id="scene" tabindex="-1"></canvas><canvas id="gui" tabindex="-1"></canvas>
 <header>
   <div class="brand">
     <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg>
-    <h1 data-i18n="world.utopia">유토피아</h1>
+    <h1 data-i18n="world.zenarealm">유토피아</h1>
   </div>
   <div id="levelLabel">레벨 1</div>
   <nav>
@@ -374,8 +376,7 @@ body #count small,body #saved small{color:var(--worldMuted)}
     <button id="pauseBtn" data-i18n-aria-label="pause" aria-label="일시정지" data-i18n-title="pause" title="일시정지"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3.2"/></svg></button>
   </nav>
 </header>
-<section id="stage"><canvas id="scene" tabindex="-1"></canvas>
-<div class="worldLabel" id="worldArrival" role="status" aria-live="polite"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="arrivalLevel"></span></span></div>
+<div class="worldLabel" id="worldArrival" role="status" aria-live="polite"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.zenarealm"></span> · </span><span id="arrivalLevel"></span></span></div>
 <div id="fade"></div><button id="skipKiln" type="button" hidden data-i18n="bin.skip">건너뛰기</button>
 <a id="arcadeFace" href="https://aaffffffffff123-lang.github.io/arcade/" target="_top" data-i18n-aria-label="arcade" aria-label="혐규오락실">
   <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -386,7 +387,6 @@ body #count small,body #saved small{color:var(--worldMuted)}
     <g fill="#EFF1EC"><ellipse cx="18.1" cy="25.2" rx="2" ry="2.3"/><ellipse cx="29.9" cy="25.2" rx="2" ry="2.3"/></g>
     <path d="M19.9 32.3a4.6 4.6 0 0 0 8.2 0" fill="none" stroke="#EFF1EC" stroke-width="2.3" stroke-linecap="round"/>
   </svg>
-</a></section>
 <footer>
   <span id="hint" role="status"></span>
   <div class="tools">
@@ -396,11 +396,12 @@ body #count small,body #saved small{color:var(--worldMuted)}
     <span id="saved" hidden data-i18n-title="rescue.saved"><span id="savedLbl" data-i18n="rescue.saved"></span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6.4" height="6.4" rx="1"/><rect x="1" y="8.6" width="6.4" height="6.4" rx="1"/><rect x="8.6" y="8.6" width="6.4" height="6.4" rx="1"/></svg> <span id="savedNum"></span> <small id="savedGoal"></small></span>
   </div>
 </footer>
+</a></section>
 </main>
 <div class="dialog" id="pauseDlg" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseLocation"><div class="card">
   <div class="worldCap">
     <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
-    <div class="worldLabel" id="pauseLocation"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="pauseSub"></span></span></div>
+    <div class="worldLabel" id="pauseLocation"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.zenarealm"></span> · </span><span id="pauseSub"></span></span></div>
     <h2 id="pauseTitle" data-i18n="pause">일시정지</h2>
   </div>
   <button class="primary" id="resumeBtn" data-i18n="resume">계속하기</button>
@@ -425,7 +426,7 @@ body #count small,body #saved small{color:var(--worldMuted)}
 <div class="dialog" id="redoDlg"><div class="card">
   <div class="worldCap">
     <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
-    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="redoSub">레벨 1</span></span></div>
+    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.zenarealm"></span> · </span><span id="redoSub">레벨 1</span></span></div>
     <h2 data-i18n="restartPrompt">다시 할까요?</h2>
   </div>
   <button class="primary" id="redoYes" data-i18n="startOver">처음부터 다시 하기</button>
@@ -434,7 +435,7 @@ body #count small,body #saved small{color:var(--worldMuted)}
 <div class="dialog" id="clearDlg"><div class="card">
   <div class="worldCap">
     <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
-    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span> · </span><span id="clearSub">레벨 1</span></span></div>
+    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.zenarealm"></span> · </span><span id="clearSub">레벨 1</span></span></div>
     <h2 data-i18n="levelClear">레벨 클리어</h2>
   </div>
   <button class="primary" id="nextBtn" data-i18n="nextLevel">다음 레벨</button>
@@ -459,7 +460,7 @@ body #count small,body #saved small{color:var(--worldMuted)}
 <div class="dialog" id="pickDlg"><div class="card pick-card">
   <div class="worldCap">
     <svg class="worldArt" aria-hidden="true" viewBox="0 0 330 114" preserveAspectRatio="none"><circle cx="285" cy="21" r="16" fill="#ffe284"/><path d="M-2 30Q-2 18 8 19C17 3 35 13 34 22Q48 21 48 31Z M255 47Q255 38 267 37C270 18 292 20 297 33C300 28 314 29 317 40L334 41V48Z" fill="#fff" opacity=".9"/><path d="M0 75Q39 63 100 100T234 100Q300 58 330 70V114H0" fill="#8dd0a6"/><path d="M0 87Q36 71 86 107L113 114H0 M198 114Q313 98 330 80V114" fill="#51b699"/><path d="M11 90l9 4m267 5 10-4M52 94l6 3m250-11 8-3" stroke="#dcfac5" stroke-width="3" stroke-linecap="round"/></svg>
-    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.utopia"></span></span></span></div>
+    <div class="worldLabel"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.zenarealm"></span></span></span></div>
     <h2 data-i18n="replay">지난 판 다시 하기</h2>
   </div>
   <div class="levels" id="levelGrid"></div>
@@ -13781,7 +13782,7 @@ const blockPuzzleMessages = {
     "settings.language": "언어",
     "settings.auto": "브라우저 언어",
     "level": "레벨 {level}",
-    "world.utopia": "유토피아",
+    "world.zenarealm": "유토피아",
     "paper.back": "원래 세계로 돌아가기",
     "start": "시작하기",
     "continueLevel": "레벨 {level} 이어하기",
@@ -13856,11 +13857,11 @@ const blockPuzzleMessages = {
     "game.base": "블록 퍼즐"
   },
   "ja": {
-    "game.title": "ブロックパズル UTOPIA",
+    "game.title": "BP:GM:ゼナのレルム",
     "settings.language": "言語",
     "settings.auto": "ブラウザーの言語",
     "level": "レベル {level}",
-    "world.utopia": "ユートピア",
+    "world.zenarealm": "ゼナのレルム",
     "paper.back": "元の世界に戻る",
     "start": "はじめる",
     "continueLevel": "レベル {level} から再開",
@@ -13935,11 +13936,11 @@ const blockPuzzleMessages = {
     "game.base": "ブロックパズル"
   },
   "en": {
-    "game.title": "Block Puzzle UTOPIA",
+    "game.title": "BP:GM: Zena's Realm",
     "settings.language": "Language",
     "settings.auto": "Browser language",
     "level": "Level {level}",
-    "world.utopia": "Utopia",
+    "world.zenarealm": "Zena's Realm",
     "paper.back": "Back to the original world",
     "start": "Start",
     "continueLevel": "Continue level {level}",
@@ -14018,7 +14019,7 @@ const blockPuzzleMessages = {
     "settings.language": "语言",
     "settings.auto": "跟随浏览器",
     "level": "第 {level} 关",
-    "world.utopia": "乌托邦",
+    "world.zenarealm": "乌托邦",
     "paper.back": "回到原来的世界",
     "start": "开始游戏",
     "continueLevel": "继续第 {level} 关",
@@ -14097,7 +14098,7 @@ const blockPuzzleMessages = {
     "settings.language": "語言",
     "settings.auto": "依瀏覽器設定",
     "level": "第 {level} 關",
-    "world.utopia": "烏托邦",
+    "world.zenarealm": "烏托邦",
     "paper.back": "回到原來的世界",
     "start": "開始遊戲",
     "continueLevel": "繼續第 {level} 關",
@@ -14624,7 +14625,7 @@ function canvasTex(w, h, draw, o = {}) {
 function roundRectPath(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath(); }
 
 /* ---------- 2. renderer / scene ---------- */
-const canvas = $('#scene'), stageEl = $('#stage');
+const canvas = $('#scene'), gui = $('#gui'), stageEl = $('#stage');
 let renderer = null;
 // Fallback for embedded browsers with WebGL disabled. Render the same Three
 // scene, transforms, face textures, picking rays, and camera into a depth buffer.
@@ -14647,6 +14648,7 @@ function rvSoftware(canvas){
   function setSize(w,h){
     const scale=Math.min(dpr,Math.sqrt(545000/(w*h)),1.5);
     canvas.width=W=Math.max(1,Math.round(w*scale));canvas.height=H=Math.max(1,Math.round(h*scale));
+    gui.width=W=Math.max(1,Math.round(w*scale));gui.height=H=Math.max(1,Math.round(h*scale));
     im=ctx.createImageData(W,H);pixel=im.data;depth=new Float32Array(W*H);
   }
   let baseImage,baseDepth,lastPose;
@@ -15293,12 +15295,19 @@ const MOODS = {
   sleep: { eyes: 'blink', brows: 'none', mouth: 'slack', blush: 0 },
   beam: { eyes: 'clear', brows: 'high', mouth: 'beam', blush: 1.35, pupil: 1.24, kira: 1, cute: 1 },
   // the faces on the pile hold still: the iris is painted in
+  //pile: { eyes: 'clear', bake: 1, brows: 'up', mouth: 'grin', blush: 1.2, cute: 1 },
+  //under: {eyes:'droop',bake:1,brows:'worry',mouth:'wavyOpen',pale:.64,tears:1},
+  //spent: {eyes:'clouded',brows:'worry',mouth:'slack',pale:1,tears:1},
+  //reaching: {eyes:'half',bake:1,brows:'worry',mouth:'o',pale:1,tears:1},
+  //pileLaugh: { eyes: 'happy', brows: 'high', mouth: 'beam', blush: 1.35, cute: 1 },
+  //beamFlinch: { eyes: 'squeeze', brows: 'up', mouth: 'beam', blush: 1, kira: 1 },
+  //welcome to hell
   pile: { eyes: 'clear', bake: 1, brows: 'up', mouth: 'grin', blush: 1.2, cute: 1 },
-  under: {eyes:'droop',bake:1,brows:'worry',mouth:'wavyOpen',pale:.64,tears:1},
-  spent: {eyes:'clouded',brows:'worry',mouth:'slack',pale:1,tears:1},
-  reaching: {eyes:'half',bake:1,brows:'worry',mouth:'o',pale:1,tears:1},
+  under: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
+  spent: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
+  reaching: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
   pileLaugh: { eyes: 'happy', brows: 'high', mouth: 'beam', blush: 1.35, cute: 1 },
-  beamFlinch: { eyes: 'squeeze', brows: 'up', mouth: 'beam', blush: 1, kira: 1 },
+  beamFlinch: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
 };
 const OPEN_EYES = { open: 1, big: 1, wide: 1, droop: 1, half: 1, clear: 1 };
 // what a block always has, whatever it feels: bit 1 thick brows, bit 2 laughing on the pile. From its colour and shape, so its copy on the pile matches
@@ -17011,7 +17020,7 @@ function surfAt(x, z) { return overBoardXZ(x, z) ? BOARD.surf : 0; }
 
 /* ---------- 12. level setup ---------- */
 function newPiece(o) {
-  return Object.assign({ id: G.nextId++, pos: null, discarded: false, state: 'rack', wp: V3(), sc: 0.6, heading: 0, seed: Math.random() * 10, mood: 'hope', tmpMood: null, tmpUntil: 0, blinkIn: rand(0.5, 3), look: null, canCut: false, isPart: false, hasFace: true }, o);
+  return Object.assign({ id: G.nextId++, pos: null, discarded: false, state: 'rack', wp: V3(), sc: 0.6, heading: 0, seed: Math.random() * 10, mood: 'hope', tmpMood: null, tmpUntil: 0, blinkIn: rand(0.5, 3), look: null, canCut: false, isPart: false, hasFace: true, extras:{} }, o);
 }
 function clearPieces() {
   clearSelectionHalo();
@@ -20962,7 +20971,7 @@ const SND = (() => {
      the last chord still ringing under them, so a lap runs on to there and
      picks up at SEAM. Keep playing across launches and spills. */
   const MUSIC = (() => {
-    const BAR = 2 * 60 / 128, LOOP = 4384801/44100 * BAR, LEAD = .12, SEAM = 403796/44100, LEVEL = .6;
+    const BAR = 2 * 60 / 128, LOOP = 4384801/44100, LEAD = .12, SEAM = 403796/44100, LEVEL = .6;
     let buffer = null, loading = false, playing = false, source = null, mix = null;
     let since = 0, volume = 1, rise = .08;
     const room = () => {
@@ -20994,8 +21003,8 @@ const SND = (() => {
     }
     let fetching=null, retry=0, failures=0;
     function fetchTrack(){
-      if(!fetching)fetching=fetch('https://lambda.vgmtreasurechest.com/soundtracks/dodonpachi-saidaioujou-dodonpachi-maximum-original-soundtrack/alepljnn/1-02%20Ran%20%28Stage1%29.mp3',{credentials:'cross-origin'}).then(r=>{
-        if(!r.ok)throw new Error('Music '+r.status);
+      if(!fetching)fetching=fetch(/*'https://lambda.vgmtreasurechest.com/soundtracks/dodonpachi-saidaioujou-dodonpachi-maximum-original-soundtrack/alepljnn/1-02%20Ran%20%28Stage1%29.mp3'*/'/saidaioujou',{credentials:'same-origin'}).then(r=>{
+        if(!r.ok){console.error('Oh, fiddlesticks! What now? '+r.status);throw new Error('Music '+r.status);}
         return r.arrayBuffer();
       }).catch(()=>null);
       return fetching;
@@ -21007,14 +21016,14 @@ const SND = (() => {
       loading=true;
       try {
         const data=await fetchTrack();fetching=null;
-        if(!data)throw new Error('Missing score');
+        if(!data){console.error('Oh, fiddlesticks! What now? '+'No Data');throw new Error('Missing score');}
         // Decode once at the native rate instead of retaining an upsampled
         // copy for the full performance on high-rate phones.
         let decoder=ctx;
         try { if(ctx.sampleRate>32000 && window.OfflineAudioContext)
           decoder=new OfflineAudioContext(2,1,32000); }catch{}
         const b=await decoder.decodeAudioData(data);
-        if (b.duration < SEAM + LOOP) throw new Error('Short score');
+        if (b.duration < SEAM + LOOP) {console.error('Oh, fiddlesticks! What now? '+'Short');throw new Error('Short score');}
         buffer=b;launch();
       } catch {
         retry=Date.now()+(++failures===1?3000:30000);
@@ -25518,7 +25527,7 @@ function hFreeLevel(J,rec,frames){
   const li=J.batch.length,n=rec.n,row={rec,items:[]};J.batch.push(row);
   function add(k,shapes,mass){
     const f=frames[k]||frames[0],b=hBody(shapes,mass,f,{material:k?MAT.piece:MAT.tray,ld:.11,ad:.19});
-    hWorld.addBody(b);b.addEventListener('collide',hOnHit);
+    hWorld.addBody(b);b.addEventListener('collide',hOnHit);b.velocity=new PHYS.Vec3(Math.random()*100-50,Math.random()*100-50,Math.random()*100-50);b.angularVelocity=new PHYS.Vec3(Math.random()*30000-15000,Math.random()*30000-15000,Math.random()*30000-15000);
     const item={li,k,body:b,f:hFrame(),start:b.position.clone(),obj:null,r:k?rec.recs[k-1]:null};
     if(!J.instant){
       const g=item.obj=J.plan?.meshes.get(k?rec.recs[k-1]:rec)||hMovingMesh(J,rec,k);
@@ -25706,9 +25715,9 @@ function hStep(J){
   for(const e of J.bodies){
     const b=e.body,v=b.velocity,w=b.angularVelocity,R=b.boundingRadius;
     let s=v.length();
-    if(s>1){const k=Math.max(.5,1-H_SUB.drag*s*H_DT)*(s>H_SUB.vmax?H_SUB.vmax/s:1);v.scale(k,v);s*=k}
+    //if(s>1){const k=Math.max(.5,1-H_SUB.drag*s*H_DT)*(s>H_SUB.vmax?H_SUB.vmax/s:1);v.scale(k,v);s*=k} //delimit velocity
     let r=w.length();
-    if(r>H_SUB.wmax){w.scale(H_SUB.wmax/r,w);r=H_SUB.wmax}
+    //if(r>H_SUB.wmax){w.scale(H_SUB.wmax/r,w);r=H_SUB.wmax} //delimit angular velocity
     if(s+r*R>far){const k=Math.max(0,far-s)/(r*R);w.scale(k,w);r*=k}
     reach=Math.max(reach,(s+r*R)*H_DT);
   }
@@ -26404,6 +26413,11 @@ function tick(dt) {
   updateCam(dt);
   if (sayTimer > 0) { sayTimer -= dt; if (sayTimer <= 0) say(); }
 }
+function drawGUI(){
+	var ctx = gui.getContext("2d");
+	ctx.fillStyle = "rgb(200,0,0)";
+	ctx.fillRect(10, 10, 50, 50);
+}
 function frame(now) {
   if(paperParked)return;
   paperFrame=requestAnimationFrame(frame);
@@ -26415,6 +26429,7 @@ function frame(now) {
   if(!G.paused)hPumpMigration();
   if(renderer.soft&&G.paused)return;
   renderer.render(scene, camera);
+  drawGUI();
 }
 await yieldScene();
 await boot(null);

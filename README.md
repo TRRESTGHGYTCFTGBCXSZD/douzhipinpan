@@ -1,4 +1,4 @@
-# 鬪智拼盤: Wisdom Boy
+# Block Puzzle: Gerio Mod
 A Mod of Block Puzzle, where cutting the puzzle is only way to win.
 
 ## Enhanced Puzzles

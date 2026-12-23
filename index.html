@@ -1264,7 +1264,7 @@ function buildBin() {
     for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h, rad = 1 + r() * 4; c.fillStyle = r() < 0.5 ? 'rgba(20,16,10,.45)' : 'rgba(170,160,110,.22)'; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.fill(); }
   }, { repeat: true });
   BIN.sludgeMat = new THREE.MeshStandardMaterial({ map: slTex, roughness: 0.3, metalness: 0.05, envMap: ENV, envMapIntensity: 0.3 });
-  BIN.sludge = new THREE.Mesh(new THREE.CircleGeometry(1, 48), BIN.sludgeMat); BIN.sludge.rotation.x = -Math.PI / 2; BIN.body.add(BIN.sludge);
+  BIN.sludge = new THREE.Mesh(new THREE.CircleGeometry(1, 48), BIN.sludgeMat); BIN.sludge.rotation.x = -Math.PI / 2; /*BIN.body.add(BIN.sludge);*/
   setSludge(BIN.floorY + 0.06);
   // rim lip
   const lip = new THREE.Mesh(new THREE.TorusGeometry(Ro - 0.035, 0.04, 10, 72), steelLid); lip.rotation.x = Math.PI / 2; lip.position.y = H; BIN.body.add(lip);
@@ -9100,7 +9100,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='utopia.html?v=22&via=corner';
+  const destination='zena-realm/index.html?v=22&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;

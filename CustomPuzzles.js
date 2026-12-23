@@ -192,3 +192,26 @@ window.__PuzzBinCustom__ = [
 		name:"The beginnings inside bin"
 	},
 ]
+window.__PuzzZenaRealm__ = [
+	{
+		size:8,
+		blocks:[
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+			{shape:"1",cuttable:true},
+		],
+		cuts:0,
+		diff:1,
+		norma:2,
+		name:"The beginnings inside bin"
+	},
+]
