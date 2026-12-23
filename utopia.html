@@ -16183,8 +16183,9 @@ function fitNear() {
   const drop = -fy + t * Math.sqrt(Math.max(0, 1 - fy * fy)); // how far the lower edge of the view sinks per unit of depth
   const under = top => drop > 0.05 && top < h - 0.3 ? (h - top) / drop : 0; // the nearest depth of anything below a height
   let d = Infinity;
+  const pile = hPileGroups(); // the pile is measured by the boxes of its boards (below), not by the boxes round its meshes
   scene.traverseVisible(o => {
-    if (d <= 0.125 || o === sky || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
+    if (d <= 0.125 || o === sky || !(o.isMesh || o.isSprite || o.isPoints || o.isLine) || pile.has(o.parent)) return;
     const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return;
     const m = o.matrixWorld.elements; // depth of a point of the object: -(view z row · model) · (x, y, z, 1)
     const a0 = v[2] * m[0] + v[6] * m[1] + v[10] * m[2], a1 = v[2] * m[4] + v[6] * m[5] + v[10] * m[6];
@@ -16206,6 +16207,7 @@ function fitNear() {
       for (let i = 0; i < p.count; i++) { const z = -(a0 * p.getX(i) + a1 * p.getY(i) + a2 * p.getZ(i) + a3); if (z > 0) d = Math.min(d, z); }
     } else d = 0;
   });
+  if (d > 0.125) d = Math.min(d, hPileNear(pile, v, t, camera.aspect));
   camera.near = Math.min(60, Math.max(0.1, d * 0.8)); camera.updateProjectionMatrix();
 }
 let camCur = { pos: V3(0, 10, 10), target: V3(), fov: 30 };
@@ -23640,6 +23642,10 @@ function rvTick(dt){
 const PHYS=window.CANNON;
 const hWorld=new PHYS.World({gravity:new PHYS.Vec3(0,-17,0),allowSleep:true});
 hWorld.broadphase=new PHYS.SAPBroadphase(hWorld);
+// The broadphase sorts its list of bodies only when the last step has left it marked, and a ray cast in between
+// (a drop looking for where it lands, one leaving the pile looking for its way) takes the mark away. A body added
+// after that went into the next step unsorted, and that step could miss what it touched. Mark the list at every addition.
+hWorld.addEventListener('addBody',()=>{hWorld.broadphase.dirty=true});
 hWorld.solver.iterations=13;
 hWorld.defaultContactMaterial.friction=.5;
 hWorld.defaultContactMaterial.restitution=.05;
@@ -23661,14 +23667,16 @@ function hBuildFences(){
     b.position.set((x0+x1)/2,15,(z0+z1)/2-TOWER.Z);hWorld.addBody(b);hFences.push(b);
   }
 }
-// Does any box of a part, put down by a packed frame, reach into one of the areas?
+// Does any box of a part, put down by a packed frame, reach into one of the areas? By more than .2: what has slid
+// down the pile and stopped against a fence is pressed a little way into it (.001 to .05 at rest), and counting that
+// as lying inside took a board leaning on a fence, with all its blocks, out of the pile every time the pile was loaded.
 function hIntrudes(shapes,f){
   const q=new THREE.Quaternion(f[3],f[4],f[5],f[6]).normalize(),m=new THREE.Matrix4().makeRotationFromQuaternion(q).elements,c=V3();
   for(const sh of shapes){
     c.set(sh.c[0],sh.c[1],sh.c[2]).applyQuaternion(q);
     const x=c.x+f[0],z=c.z+f[2]+TOWER.Z,[hx,hy,hz]=sh.h;
     const ex=Math.abs(m[0])*hx+Math.abs(m[4])*hy+Math.abs(m[8])*hz,ez=Math.abs(m[2])*hx+Math.abs(m[6])*hy+Math.abs(m[10])*hz;
-    for(const [x0,x1,z0,z1] of H_KEEP_OUT)if(x+ex>x0&&x-ex<x1&&z+ez>z0&&z-ez<z1)return true;
+    for(const [x0,x1,z0,z1] of H_KEEP_OUT)if(x+ex>x0+.2&&x-ex<x1-.2&&z+ez>z0+.2&&z-ez<z1-.2)return true;
   }
   return false;
 }
@@ -23684,6 +23692,122 @@ function hClearYard(saved){
     return true;
   });
   return gone;
+}
+// How deep two boxes lie in each other: the least over the 15 axes that can part them, or the first value found
+// that is not over `min` (so a pair that is not at least that deep costs little). A box: {c: centre, h: half sizes,
+// ax: its three axes, r: the radius around it}.
+function hBoxDepth(A,B,min){
+  const a=A.ax,b=B.ax,ha=A.h,hb=B.h,dx=B.c[0]-A.c[0],dy=B.c[1]-A.c[1],dz=B.c[2]-A.c[2];
+  let best=Infinity;
+  for(let i=0;i<15;i++){
+    let x,y,z;
+    if(i<3){const u=a[i];x=u[0];y=u[1];z=u[2]}
+    else if(i<6){const u=b[i-3];x=u[0];y=u[1];z=u[2]}
+    else{
+      const u=a[((i-6)/3)|0],v=b[(i-6)%3];x=u[1]*v[2]-u[2]*v[1];y=u[2]*v[0]-u[0]*v[2];z=u[0]*v[1]-u[1]*v[0];
+      const l=Math.hypot(x,y,z);if(l<1e-6)continue;x/=l;y/=l;z/=l;
+    }
+    const o=ha[0]*Math.abs(a[0][0]*x+a[0][1]*y+a[0][2]*z)+ha[1]*Math.abs(a[1][0]*x+a[1][1]*y+a[1][2]*z)+ha[2]*Math.abs(a[2][0]*x+a[2][1]*y+a[2][2]*z)+
+      hb[0]*Math.abs(b[0][0]*x+b[0][1]*y+b[0][2]*z)+hb[1]*Math.abs(b[1][0]*x+b[1][1]*y+b[1][2]*z)+hb[2]*Math.abs(b[2][0]*x+b[2][1]*y+b[2][2]*z)-Math.abs(dx*x+dy*y+dz*z);
+    if(o<=min)return o;
+    if(o<best)best=o;
+  }
+  return best;
+}
+const hBoxNear=(A,B)=>{const r=A.r+B.r,x=A.c[0]-B.c[0],y=A.c[1]-B.c[1],z=A.c[2]-B.c[2];return x*x+y*y+z*z<r*r};
+// Parts at rest touch, or overlap by a hair (under .04 in every pile measured). Parts that older versions left
+// jammed in each other are .1 to .5 deep (the next board was put down inside the last one, see hDropFrame, and the
+// two burst apart). .07 tells them apart.
+const H_JAM=.07;
+// Blocks of a saved pile stuck deep in something (a tray, another block). Such a block cannot be pulled out without
+// pushing it into something else, and the boards around it will not move: it is taken away. Two trays stuck in
+// each other are left as they are, and never let loose again (hStuck). Returns how many blocks went.
+function hUnjam(saved){
+  const rows=[...(saved.levels||[]),...(saved.layers||[])].filter(s=>s?.r&&Array.isArray(s.f)&&s.f.length&&Array.isArray(s.r.recs));
+  const parts=[],boxes=[],byRow=[];
+  rows.forEach((s,li)=>{
+    const r=s.r,mine=[];byRow.push(mine);
+    const add=(k,shapes)=>{
+      const f=s.f[k]||s.f[0],m=new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(f[3],f[4],f[5],f[6]).normalize()).elements;
+      const ax=[[m[0],m[1],m[2]],[m[4],m[5],m[6]],[m[8],m[9],m[10]]],p={id:parts.length,s,li,k,boxes:[]};
+      for(const sh of shapes){
+        if(sh.ball)continue;
+        const b={part:p,ax,c:[0,1,2].map(i=>f[i]+sh.c[0]*ax[0][i]+sh.c[1]*ax[1][i]+sh.c[2]*ax[2][i]),h:sh.h,r:Math.hypot(sh.h[0],sh.h[1],sh.h[2])};
+        p.boxes.push(b);boxes.push(b);
+      }
+      parts.push(p);mine.push(p);
+    };
+    add(0,hTrayShapes(r.n,r.area));r.recs.forEach((q,i)=>add(i+1,hPieceShapes(q,r.n)));
+  });
+  // every block deeper than H_JAM in another part, looked for among boxes that share a 3 by 3 square of ground
+  const grid=new Map(),jam=new Map(),cell=3;
+  for(const B of boxes)for(let i=Math.floor((B.c[0]-B.r)/cell);i<=Math.floor((B.c[0]+B.r)/cell);i++)for(let j=Math.floor((B.c[2]-B.r)/cell);j<=Math.floor((B.c[2]+B.r)/cell);j++){
+    const k=i+j*8192;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(B);
+  }
+  for(const l of grid.values())for(let i=0;i<l.length;i++){
+    const A=l[i];
+    for(let j=i+1;j<l.length;j++){
+      const B=l[j],p=A.part,q=B.part;if(p===q||(!p.k&&!q.k)||!hBoxNear(A,B))continue;
+      const d=hBoxDepth(A,B,H_JAM);if(d<=H_JAM)continue;
+      const k=p.id<q.id?p.id+'|'+q.id:q.id+'|'+p.id,e=jam.get(k);if(!e||d>e.d)jam.set(k,{a:p,b:q,d});
+    }
+  }
+  if(!jam.size)return 0;
+  // First the blocks in a tray. Then, of two blocks in each other, one: the one lying loose rather than the one in
+  // its place on its tray (a block in its place floats up to .03 over the floor), else the smaller, else the later.
+  const gone=new Set(),all=[...jam.values()].sort((x,y)=>y.d-x.d);
+  const loose=p=>!p.boxes.some(A=>byRow[p.li][0].boxes.some(B=>hBoxNear(A,B)&&hBoxDepth(B,A,-.06)>-.06));
+  for(const e of all)if(!e.a.k!==!e.b.k)gone.add(e.a.k?e.a:e.b);
+  for(const e of all){
+    if(!e.a.k||!e.b.k||gone.has(e.a)||gone.has(e.b))continue;
+    const la=loose(e.a),lb=loose(e.b),ca=e.a.s.r.recs[e.a.k-1].cells.length,cb=e.b.s.r.recs[e.b.k-1].cells.length;
+    gone.add(la!==lb?(la?e.a:e.b):ca!==cb?(ca<cb?e.a:e.b):e.a.li>e.b.li?e.a:e.b);
+  }
+  if(gone.size>Math.max(6,parts.filter(p=>p.k).length*.04))return 0; // more than can be true: leave the pile as it is
+  rows.forEach((s,li)=>{
+    const out=byRow[li].filter(p=>gone.has(p)).sort((x,y)=>y.k-x.k);if(!out.length)return;
+    for(const p of byRow[li])if(!s.f[p.k])s.f[p.k]=s.f[0].slice(); // each part its own pose before the list is shortened
+    for(const p of out){s.r.recs.splice(p.k-1,1);s.f.splice(p.k,1)}
+  });
+  return gone.size;
+}
+// Is a board of the pile stuck in another one (any of its boxes deeper than H_JAM in a box of another board)?
+// Such a board is never let loose again. Let loose beside a board that stays fixed it has nowhere to go: it shook
+// in place at up to 30 a second for as long as the pile was moving, and was put back just as stuck afterwards.
+function hBoxesOf(L){ // the boxes of a board lying in the pile, where they lie
+  if(L.boxes)return L.boxes;
+  const b=L.body,out=[];
+  for(let i=0;i<b.shapes.length;i++){
+    const s=b.shapes[i];if(!s.halfExtents)continue;
+    const o=b.shapeOffsets[i],q=b.shapeOrientations[i],x=q.x,y=q.y,z=q.z,w=q.w;
+    out.push({c:[o.x,o.y,o.z],h:[s.halfExtents.x,s.halfExtents.y,s.halfExtents.z],r:s.boundingSphereRadius,
+      ax:[[1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w)],[2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w)],[2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y)]]});
+  }
+  return L.boxes=out;
+}
+function hAabb(L){ // the box around a board of the pile (kept, once made, for a board that has fallen: it does not move)
+  let a=L.aabb;
+  if(!a||L.stand){L.body.updateAABB();a=L.body.aabb;if(!L.stand)L.aabb=a={lowerBound:a.lowerBound.clone(),upperBound:a.upperBound.clone()}}
+  return a;
+}
+function hStuck(L){
+  if(!L.body)return false;
+  const a=hAabb(L),A=hBoxesOf(L);
+  for(const M of HEAP.levels.concat(HEAP.layers)){
+    if(M===L||!M.body)continue;
+    const b=hAabb(M);
+    if(a.upperBound.x<b.lowerBound.x||a.lowerBound.x>b.upperBound.x||a.upperBound.y<b.lowerBound.y||a.lowerBound.y>b.upperBound.y||a.upperBound.z<b.lowerBound.z||a.lowerBound.z>b.upperBound.z)continue;
+    const B=hBoxesOf(M);
+    for(const P of A)for(const Q of B)if(hBoxNear(P,Q)&&hBoxDepth(P,Q,H_JAM)>H_JAM)return true;
+  }
+  return false;
+}
+// A standing board that is stuck is no longer woken with the rest of the stack: it joins the fallen ones.
+function hPinStuck(){
+  for(const L of HEAP.layers.slice())if(hStuck(L)){
+    HEAP.layers.splice(HEAP.layers.indexOf(L),1);hDisposeGroup(L.group);L.group=null;L.stand=false;L.aabb=null;
+    HEAP.levels.push(L);hAddWreck(L);
+  }
 }
 // no plinth: the finished boards go straight down on the dirt
 TOWER.height=0;TOWER.shadow.visible=false;
@@ -23711,7 +23835,7 @@ function hSupport(J){
     const a=L.frames[0].p,dx=Math.abs(a.x-J.drop.p.x),dz=Math.abs(a.z-J.drop.p.z);
     if(dx>3||dz>3||a.y+.15<HEAP.bounds.top-6)continue;
     const s=a.y-.13*Math.hypot(dx,dz);
-    if(s>score){score=s;pick=L}
+    if(s>score&&!hStuck(L)){score=s;pick=L}
   }
   if(!pick)return;
   const ch=HEAP.chunks.find(ch=>ch.levels.includes(pick));
@@ -24124,11 +24248,12 @@ function hLeaveStart(J){
   let L=HEAP.levels.find(M=>M.rec.recs.includes(r)),stand=false;
   if(!L){L=HEAP.layers.find(M=>M.rec.recs.includes(r));stand=!!L}
   const chOf=M=>HEAP.chunks.find(ch=>ch.levels.includes(M));
-  if(!L||(!stand&&!chOf(L)))return false;
+  if(!L||(!stand&&!chOf(L))||hStuck(L))return false; // (on a board stuck in another it gives up and stays)
+  if(stand){hPinStuck();hUpdateBounds()}
   // its own board, and the few lying on or against it, come loose; the rest of the pile stays put
   const loose=[];
   if(!stand){
-    const box=hPieceBox(e),near=HEAP.levels.slice(-hRecent).filter(M=>M!==L&&M.body&&chOf(M)&&hOverlap(M.body,box))
+    const box=hPieceBox(e),near=HEAP.levels.slice(-hRecent).filter(M=>M!==L&&M.body&&chOf(M)&&hOverlap(M.body,box)&&!hStuck(M))
       .sort((a,b)=>a.frames[0].p.distanceTo(box.c)-b.frames[0].p.distanceTo(box.c)).slice(0,3);
     for(const M of [L,...near])loose.push({L:M,ch:chOf(M)});
   }
@@ -24181,6 +24306,102 @@ function hLeaveStand(J,S){
   const w=hWalker(S.r,S.cs,M);WALKERS.push(w);S.walker=w;S.pp.m.root=w.root;
   for(const q of J.bodies)q.body.wakeUp?.();
 }
+/* the yard, as the one who leaves has to deal with it */
+// The board (with room for a patch), and the strip where the blocks wait with the bin at its end: the areas the
+// fences keep the pile out of. Before, it knew nothing of them: it came down across a rail of the new board, stood
+// sunk into the tray, and walked off straight through the waiting blocks and the bin.
+function hYard(){const [a,b]=H_KEEP_OUT;return {board:[a[0],a[1],a[2],-a[2]],park:G.layout?.portrait?[a[0],a[1],-a[2],a[3]]:b}}
+const hIn=(p,r,m=0)=>p.x>r[0]-m&&p.x<r[1]+m&&p.z>r[2]-m&&p.z<r[3]+m;
+const hPileRect=m=>{const b=HEAP.bounds,Z=TOWER.Z;return [b.x0-m,b.x1+m,b.z0+Z-m,b.z1+Z+m]};
+const hBoardThere=()=>BOARD.group.children.length>0;
+const hBoardFree=()=>G.mode==='stack'||G.mode==='intro'; // nobody is playing on it: one from the pile may come down on it
+function hGroundAt(x,z){const h=INSET/2+BOARD.rail;return hBoardThere()&&Math.abs(x)<h&&Math.abs(z)<h?BOARD.surf:0} // what it stands on there
+// The nearest place just outside an area that is in none of the others, nor in the pile.
+function hOutOf(g,r,size){
+  const {board,park}=hYard(),m=size+.3,pile=hPileRect(.5+size);let best=null;
+  for(const q of [V3(r[0]-m,0,g.z),V3(r[1]+m,0,g.z),V3(g.x,0,r[2]-m),V3(g.x,0,r[3]+m)]){
+    if(hIn(q,board,m-.01)||hIn(q,park,m-.01)||hIn(q,pile))continue;
+    const d=q.distanceTo(g);if(!best||d<best.d)best={q,d};
+  }
+  return best;
+}
+// Where it comes down. Not across a rail of the board, and not among the waiting blocks or on the bin. On the board
+// itself is fine while nobody is playing there: then well inside it, clear of the rails.
+function hLandSpot(g,size){
+  const {board,park}=hYard(),m=size+.3,fit=INSET/2-size-.06;
+  const inside=fit>=0?V3(clamp(g.x,-fit,fit),0,clamp(g.z,-fit,fit)):null;
+  if(hIn(g,park,m)){
+    const out=hOutOf(g,park,size);
+    return inside&&(!out||inside.distanceTo(g)<=out.d+2.5)?inside:out?out.q:g;
+  }
+  if(hIn(g,board,m)){
+    if(inside)return inside;
+    const out=hOutOf(g,board,size);return out?out.q:g;
+  }
+  return g;
+}
+// From a to b on the dirt: straight where nothing is in the way, else round the corners of what is. rects: areas
+// (x0,x1,z0,z1) already grown by the walker's own half width.
+function hWayRound(a,b,rects){
+  const cuts=(p,q,r)=>{ // does the way from p to q go through the inside of r?
+    let t0=0,t1=1;const dx=q.x-p.x,dz=q.z-p.z;
+    for(const [u,v] of [[-dx,p.x-r[0]],[dx,r[1]-p.x],[-dz,p.z-r[2]],[dz,r[3]-p.z]]){
+      if(Math.abs(u)<1e-9){if(v<=1e-6)return false;continue}
+      const s=v/u;if(u<0){if(s>t1)return false;if(s>t0)t0=s}else{if(s<t0)return false;if(s<t1)t1=s}
+    }
+    return t1-t0>1e-6;
+  };
+  const pts=[a,b];
+  for(const r of rects)for(const x of [r[0]-.06,r[1]+.06])for(const z of [r[2]-.06,r[3]+.06]){const q=V3(x,0,z);if(!rects.some(o=>hIn(q,o)))pts.push(q)}
+  const n=pts.length,dist=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);dist[0]=0;
+  for(;;){
+    let i=-1;for(let k=0;k<n;k++)if(!done[k]&&dist[k]<Infinity&&(i<0||dist[k]<dist[i]))i=k;
+    if(i<0||i===1)break;done[i]=true;
+    for(let k=0;k<n;k++){
+      if(done[k]||rects.some(r=>cuts(pts[i],pts[k],r)))continue;
+      const d=dist[i]+pts[i].distanceTo(pts[k]);if(d<dist[k]){dist[k]=d;prev[k]=i}
+    }
+  }
+  if(dist[1]===Infinity)return [b];
+  const way=[];for(let k=1;k>0;k=prev[k])way.unshift(pts[k]);
+  return way;
+}
+// The way off: round the outside of everything that has fallen and of the yard, never through them, to a point far
+// behind the pile, on whichever side is shorter. From on the board: first down off it, on a side where there is room.
+function hWayOut(from,size){
+  const Z=TOWER.Z,b=HEAP.bounds,cx=(b.x0+b.x1)/2,{board,park}=hYard(),m=size+.3;
+  const grow=(r,k)=>[r[0]-k,r[1]+k,r[2]-k,r[3]+k],rects=[hPileRect(.85+size),grow(board,m),grow(park,m)];
+  let starts=[{p:from,first:[]}];
+  if(hIn(from,board)){
+    const [x0,x1,z0,z1]=rects[1],e=.06,list=[];
+    for(let i=0;i<=8;i++){
+      const u=i/8;
+      for(const q of [V3(x0-e,0,lerp(z0,z1,u)),V3(x1+e,0,lerp(z0,z1,u)),V3(lerp(x0,x1,u),0,z0-e),V3(lerp(x0,x1,u),0,z1+e)])
+        if(!hIn(q,rects[0])&&!hIn(q,rects[2]))list.push({p:q,first:[q]});
+    }
+    if(list.length)starts=list;
+  }
+  // Standing within arm's length of something (it came down right beside the pile, or beside the strip): first
+  // straight out to where it has room, the short way.
+  for(const s of starts)for(let k=0;k<4;k++){
+    const r=rects.find(r=>hIn(s.p,r));if(!r)break;
+    let out=null;
+    for(const q of [V3(r[0]-.06,0,s.p.z),V3(r[1]+.06,0,s.p.z),V3(s.p.x,0,r[2]-.06),V3(s.p.x,0,r[3]+.06)]){
+      const d=q.distanceTo(s.p)+50*rects.filter(o=>o!==r&&hIn(q,o)).length;if(!out||d<out.d)out={q,d};
+    }
+    s.p=out.q;s.first=[...s.first,out.q];
+  }
+  let best=null;
+  for(const side of [-1,1]){
+    const far=V3(cx+side*rand(3.5,6),0,b.z0-rand(16,22)+Z),gone=V3(cx+side*rand(18,30),0,b.z0-rand(110,130)+Z);
+    for(const s of starts){
+      const way=hWayRound(s.p,far,rects);let len=0,a=from;
+      for(const q of [...s.first,...way]){len+=a.distanceTo(q)*(a===from&&s.first.length?1.5:1);a=q} // getting down off the board counts for more than walking
+      if(!best||len<best.len)best={len,path:[...s.first,...way,gone]};
+    }
+  }
+  return best.path;
+}
 function hWalker(r,cs,M){
   const col=hTint(r,new THREE.Color(PALETTE[r.color])),root=new THREE.Group(),body=new THREE.Group();root.add(body);
   const geo=hSlabGeo(r),C=geo.attributes.color,P=geo.attributes.position,j=juiceColor(r.color);
@@ -24217,16 +24438,12 @@ function hWalker(r,cs,M){
   root.position.copy(p0);root.quaternion.copy(q0);root.scale.setScalar(cs);
   for(const o of [...legs,...arms])o.scale.setScalar(.001);
   // Where it goes: down off the pile on the side it came out, in short hops over what is under it,
-  // then round the outside of everything that has fallen, never through it, and away.
+  // then round the outside of everything that has fallen and of the yard, never through them, and away.
   const Z=TOWER.Z,b=HEAP.bounds,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,size=Math.max(r.w,r.h)*cs*.5;
-  const g1=hOutside(V3(p0.x,0,p0.z-Z),.9+size);g1.y=0;
-  const side=g1.x>cx+.3?1:g1.x<cx-.3?-1:(Math.random()<.5?-1:1),path=[];
-  const X=side>0?b.x1+1.3+size:b.x0-1.3-size; // the lane just outside the pile on that side
-  if(g1.z>b.z0-.5)path.push(V3(X,0,g1.z),V3(X,0,b.z0-1.3-size)); // out to it, and along it past the far end
-  path.push(V3(cx+side*rand(3.5,6),0,b.z0-rand(16,22)),V3(cx+side*rand(18,30),0,b.z0-rand(110,130)));
-  g1.z+=Z;for(const q of path)q.z+=Z;
+  const g0=hOutside(V3(p0.x,0,p0.z-Z),.9+size);g0.y=0;g0.z+=Z;
+  const g1=hLandSpot(g0,size),path=hWayOut(g1,size);
   const hops=hHopsDown(p0,g1,size),yaw=Math.atan2(g1.x-p0.x,g1.z-p0.z);
-  const w={r,cs,root,body,slab,face,legs,arms,shadow,mats:[limbMat,armMat,sm],state:'hop',t:0,p0,q0,g1,hops,hi:0,
+  const w={r,cs,size,root,body,slab,face,legs,arms,shadow,mats:[limbMat,armMat,sm],state:'hop',t:0,p0,q0,g1,hops,hi:0,
     qUp:new THREE.Quaternion().setFromAxisAngle(UP,yaw),heading:yaw,
     path,seg:0,phase:0,step:0,v:rand(.75,.9),home:V3(cx,0,cz+Z),pp:{seed:Math.random(),cells:r.cells,m:{root}}};
   w.drip=(n,k)=>{
@@ -24239,10 +24456,14 @@ function hWalker(r,cs,M){
 // Down off the pile to the dirt at 'to': short hops, each landing on whatever is under it there and
 // each arc high enough to clear what lies between, with room for the block itself.
 function hHopsDown(from,to,size){
-  const Z=TOWER.root.position.z;
+  const Z=TOWER.root.position.z,{board,park}=hYard(),half=INSET/2;
   const top=(x,z)=>{ // the highest thing under (x,z); the dirt if nothing
     _rf.set(x,40,z-Z);_rt.set(x,-.1,z-Z);
-    return hWorld.raycastClosest(_rf,_rt,_ro,_rr)&&_rr.body!==hSoil?Math.max(0,_rr.hitPointWorld.y):0;
+    let y=hWorld.raycastClosest(_rf,_rt,_ro,_rr)&&_rr.body!==hSoil?Math.max(0,_rr.hitPointWorld.y):0;
+    // the yard is not in the physics: the tray of the board with its rails, and what stands in the waiting strip
+    if(hBoardThere()&&Math.abs(x)<half+BOARD.rail&&Math.abs(z)<half+BOARD.rail)y=Math.max(y,Math.abs(x)<half&&Math.abs(z)<half?BOARD.surf:.4);
+    if(x>park[0]&&x<park[1]&&z>park[2]&&z<park[3])y=Math.max(y,1.1);
+    return y;
   };
   // all of it, not just its middle: the highest point anywhere under the block
   const ring=[[0,0]];for(let k=0;k<8;k++)ring.push([Math.cos(k*Math.PI/4)*size,Math.sin(k*Math.PI/4)*size]);
@@ -24253,7 +24474,8 @@ function hHopsDown(from,to,size){
   const out=under(a.x,a.z)+room;
   if(out>a.y+.05){const up=V3(a.x,out,a.z);hops.push({from:a,to:up,h:.1,dur:clamp(.3+(out-a.y)*.25,.32,.75)});a=up;}
   for(let i=1;i<=n;i++){
-    const u=i/n,x=lerp(from.x,to.x,u),z=lerp(from.z,to.z,u),b=V3(x,0,z);
+    const u=i/n,x=lerp(from.x,to.x,u),z=lerp(from.z,to.z,u),b=V3(x,i<n?0:hGroundAt(to.x,to.z),z);
+    if(i<n&&(hIn(b,park,size+.3)||(hIn(b,board,size+.3)&&!(Math.abs(x)<half-size&&Math.abs(z)<half-size))))continue; // no stop among the waiting blocks or across a rail: the hop carries over
     // it lands on top of whatever it comes down onto, including what it would brush on the way in
     if(i<n)for(const t of [1,.95,.9])b.y=Math.max(b.y,under(lerp(a.x,x,t),lerp(a.z,z,t)));
     let h=.22;
@@ -24262,10 +24484,15 @@ function hHopsDown(from,to,size){
       h=Math.max(h,need/(4*t*(1-t)));
     }
     const len=Math.hypot(b.x-a.x,b.z-a.z);
-    hops.push({from:a,to:b,h:Math.min(h,4),dur:clamp(.34+len*.22+Math.min(h,4)*.12,.42,1.15)});
+    hops.push({from:a,to:b,h:Math.min(h,4),dur:clamp(.34+len*.22+Math.min(h,4)*.12,.42,1.15+Math.max(0,len-1.6)*.2)});
     a=b;
   }
   return hops;
+}
+// One hop from where it stands to a place on the dirt or the board, over whatever is between (a rail, at the least).
+function hHopTo(from,to){
+  const len=Math.hypot(to.x-from.x,to.z-from.z);
+  return {from:from.clone(),to:to.clone(),h:.42+len*.1,dur:clamp(.4+len*.2,.45,1.1)};
 }
 const _wd=V3(),_we=new THREE.Euler(),_wf=V3(),_wa=V3();
 // Where a walker will be over the next T seconds, as 1-unit strips of z with the x it covers.
@@ -24299,23 +24526,51 @@ function hWalkerYield(w){
 function hWalkerTick(w,dt){
   const {root,body,cs}=w;w.t+=dt;
   if(w.state==='hop'){ // off the pile and down onto the dirt, a hop at a time over what is in the way
-    const H=w.hops[w.hi],u=Math.min(1,w.t/H.dur);
+    const H=w.hops[w.hi],last=w.hi===w.hops.length-1;
+    if(last&&!w.t0){ // the last one: is where it meant to come down still right?
+      w.t0=true;
+      if(!w.off&&hGroundAt(H.to.x,H.to.z)>0&&!hBoardFree()){ // they are playing on the board by now: down beside it instead
+        const out=hOutOf(H.to,hYard().board,w.size);
+        if(out){H.to.copy(out.q);H.h=Math.max(H.h,.6);w.g1=out.q.clone();w.path=hWayOut(w.g1,w.size);w.seg=0}
+      }
+      H.to.y=hGroundAt(H.to.x,H.to.z);
+    }
+    const u=Math.min(1,w.t/H.dur);
     root.position.lerpVectors(H.from,H.to,u);root.position.y=lerp(H.from.y,H.to.y,u)+H.h*4*u*(1-u);
-    if(!w.hi)root.quaternion.slerpQuaternions(w.q0,w.qUp,smooth(u));
+    if(!w.hi&&!w.off)root.quaternion.slerpQuaternions(w.q0,w.qUp,smooth(u));
     if(u>=1){
-      if(++w.hi<w.hops.length){w.t=0;SND.squelch&&SND.squelch(.3);w.drip(2,.8);}
-      else{w.state='rest';w.t=0;root.position.y=0;w.shadow.visible=true;SND.squelch&&SND.squelch(.55);w.drip(5,1.4)}
+      const on=hGroundAt(root.position.x,root.position.z)>0;
+      if(++w.hi<w.hops.length){w.t=0;w.t0=false;SND.squelch&&SND.squelch(.3);if(!on)w.drip(2,.8);}
+      else if(w.off){w.state='walk';w.t=0;if(w.off===2)w.seg++;w.off=false;SND.squelch&&SND.squelch(.3)} // down off the board: on it goes
+      else{w.state='rest';w.t=0;w.shadow.visible=true;SND.squelch&&SND.squelch(.55);if(!on)w.drip(5,1.4)}
     }
   }else if(w.state==='rest'){ // flattened where it fell, it gets its legs back under it
+    const gy=hGroundAt(root.position.x,root.position.z);root.position.y=gy;
+    if(gy>0&&!hBoardFree())w.t=Math.max(w.t,1.1); // on the board, and they have begun to play: up at once
     const u=Math.min(1,w.t/1.1);
     body.scale.set(1+.12*(1-u),.76+.24*smooth(u),1+.12*(1-u));
     for(const o of w.legs)o.scale.setScalar(Math.max(.001,smooth((u-.15)/.55)));
     for(const o of w.arms)o.scale.setScalar(Math.max(.001,smooth((u-.35)/.55)));
     if(u>=1){w.state='walk';w.t=0;body.scale.set(1,1,1)}
   }else{
+    const gy=hGroundAt(root.position.x,root.position.z);
     _wd.subVectors(w.path[w.seg],root.position).setY(0);const left=_wd.length();
     if(hWalkerYield(w))w.wait=.5;
-    if(w.wait>0){w.wait-=dt;return hWalkerPose(w,false)}
+    if(w.wait>0&&!(gy>0&&!hBoardFree())){w.wait-=dt;root.position.y=gy;return hWalkerPose(w,false)}
+    if(gy>0){ // it does not walk about on the board: it gets down off it, over the rail, in a hop or two
+      const yard=hYard().board,m=w.size+.5,from=root.position.clone().setY(gy),fit=INSET/2-w.size-.06;
+      let to=w.path[w.seg].clone().setY(0);w.off=2; // (2: the place it gets down to is the next point of its way)
+      if(!hIn(to,yard,m)||hIn(to,yard,w.size)){const out=hOutOf(root.position,yard,w.size);if(out){to=out.q.clone();w.off=1}}
+      w.hops=[];
+      if(to.distanceTo(from)>2.6&&fit>=0){ // far side: first across the board to the edge nearest the way off
+        const mid=V3(clamp(to.x,-fit,fit),gy,clamp(to.z,-fit,fit));
+        if(mid.distanceTo(from)>.5){w.hops.push(hHopTo(from,mid));from.copy(mid)}
+      }
+      w.hops.push(hHopTo(from,to));
+      w.hi=0;w.t=0;w.t0=false;w.state='hop';body.position.y=0;
+      w.heading=Math.atan2(_wd.x,_wd.z);_we.set(0,w.heading,0,'YXZ');root.quaternion.setFromEuler(_we);
+      return hWalkerPose(w,false);
+    }
     if(left<.35){if(++w.seg>=w.path.length)return hWalkerGone(w)}
     else{
       const sp=w.v*(.62+.38*Math.abs(Math.sin(w.phase))); // a limp: one step longer than the other
@@ -24348,7 +24603,8 @@ function hWalkerPose(w,walk){
   }
   if(w.shadow.visible){
     const sz=Math.max(w.r.w,w.r.h)*cs*1.15;
-    w.shadow.position.set(root.position.x+.07,.006,root.position.z+.1);w.shadow.scale.set(sz,sz,1);w.shadow.rotation.z=-w.heading;
+    const gy=hGroundAt(root.position.x,root.position.z);
+    w.shadow.position.set(root.position.x+.07,gy?gy+.014:.006,root.position.z+.1);w.shadow.scale.set(sz,sz,1);w.shadow.rotation.z=-w.heading;
   }
   return true;
 }
@@ -24973,6 +25229,37 @@ function hCull(cam){
   for(const list of [HEAP.chunks,HEAP.banks])for(const c of list){const g=c.group;if(!g||!g.userData.box)continue;
     g.visible=hCullF.intersectsBox(hCullB.copy(g.userData.box).applyMatrix4(R))}
 }
+// How near the pile comes to the camera, for the fitted near plane. One mesh of the pile is several boards spread
+// over twenty units: the box round it reaches behind the camera and above it as soon as the pile is tall, which
+// counted as "something right at the lens", and the near plane fell back to 0.1 for the whole play view (from
+// some sixty boards on; the flicker on phones with a 16-bit depth buffer was back). Each board has a box of its
+// own: the nearest corner of the boards that can be in view at all is what counts.
+function hPileGroups(){
+  const m=new Map();
+  for(const list of [HEAP.chunks,HEAP.banks])for(const c of list)if(c.group)m.set(c.group,c.levels);
+  for(const L of HEAP.layers)if(L.group)m.set(L.group,[L]);
+  return m;
+}
+function hPileNear(pile,view,tanV,aspect){ // view: the camera's world-to-view matrix
+  const tanH=tanV*aspect,Z=TOWER.root.position.z;let d=Infinity;
+  for(const [g,levels] of pile){
+    if(!g.visible||!g.parent)continue;
+    for(const L of levels){
+      if(!L.body)continue;
+      const {lowerBound:lo,upperBound:hi}=hAabb(L);
+      let near=Infinity,left=0,right=0,up=0,down=0,behind=0;
+      for(let i=0;i<8;i++){
+        const x=i&1?hi.x:lo.x,y=i&2?hi.y:lo.y,z=(i&4?hi.z:lo.z)+Z;
+        const vx=view[0]*x+view[4]*y+view[8]*z+view[12],vy=view[1]*x+view[5]*y+view[9]*z+view[13],dz=-(view[2]*x+view[6]*y+view[10]*z+view[14]);
+        if(dz<near)near=dz;
+        if(dz<=0)behind++;if(vx>dz*tanH)right++;if(vx<-dz*tanH)left++;if(vy>dz*tanV)up++;if(vy<-dz*tanV)down++;
+      }
+      if(behind===8||left===8||right===8||up===8||down===8)continue; // wholly behind the camera, or off one side of the view
+      if(near<d)d=Math.max(0,near);
+    }
+  }
+  return d;
+}
 // The pile is culled against a near plane of 0.1, so a part the fitted plane would cut never goes missing for good.
 scene.onBeforeRender=(r,s,cam)=>{
   if(cam===camera){camera.near=.1;camera.updateProjectionMatrix()}
@@ -24987,7 +25274,7 @@ function hPieceMass(rec){return .12*rec.cells.length}
 function hUpdateBounds(){
   const b={x0:-INSET/2-.7,x1:INSET/2+.7,z0:-INSET/2-.7,z1:INSET/2+.7,top:0};
   for(const L of HEAP.levels.concat(HEAP.layers))if(L.body){
-    let a=L.aabb;if(!a||L.stand){L.body.updateAABB();a=L.body.aabb;if(!L.stand)L.aabb=a={lowerBound:a.lowerBound.clone(),upperBound:a.upperBound.clone()}}
+    const a=hAabb(L);
     b.x0=Math.min(b.x0,a.lowerBound.x);b.x1=Math.max(b.x1,a.upperBound.x);b.z0=Math.min(b.z0,a.lowerBound.z);b.z1=Math.max(b.z1,a.upperBound.z);
     if(Math.abs((a.lowerBound.x+a.upperBound.x)/2)<4&&Math.abs((a.lowerBound.z+a.upperBound.z)/2)<4)b.top=Math.max(b.top,a.upperBound.y)}
   HEAP.bounds=b;
@@ -25039,6 +25326,7 @@ async function hRestore(){
   try{
     HEAP.phase=saved.phase==='fallen'?'fallen':'stand';HEAP.fallDir=saved.fallDir===-1?-1:1;
     try{cleared=hClearYard(saved)}catch(e){console.warn('yard',e)}
+    try{cleared+=hUnjam(saved)}catch(e){console.warn('jam',e)}
     const legacy=saved.depthV!==1;
     let survey=legacy?hSurvey():null;
     for(const s of saved.layers||[]){HEAP.layers.push(hStandLayer(s.r,s.f.map(hUnpack),survey));await yieldScene(legacy?3:9)}
@@ -25090,12 +25378,72 @@ function hFollow(dt,kind){
   G.camTo=null;G.camT=1;
   camCur.pos.lerp(c.pos,k);camCur.target.lerp(c.target,k);camCur.fov=lerp(camCur.fov,c.fov,k);
 }
+// How high a box (centre, turn, half sizes) reaches inside an upright rectangle x0..x1, z0..z1: the highest point of
+// the part of it that lies within. -Infinity if none of it does.
+function hBoxTopIn(c,q,h,x0,x1,z0,z1){
+  const x=q.x,y=q.y,z=q.z,w=q.w,H=[h.x,h.y,h.z],
+    A=[[1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w)],[2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w)],[2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y)]];
+  let top=-Infinity;
+  const P=[];
+  for(let i=0;i<8;i++){
+    const a=(i&1?H[0]:-H[0]),b=(i&2?H[1]:-H[1]),d=(i&4?H[2]:-H[2]);
+    const p=[c.x+a*A[0][0]+b*A[1][0]+d*A[2][0],c.y+a*A[0][1]+b*A[1][1]+d*A[2][1],c.z+a*A[0][2]+b*A[1][2]+d*A[2][2]];
+    P.push(p);
+    if(p[0]>=x0&&p[0]<=x1&&p[2]>=z0&&p[2]<=z1&&p[1]>top)top=p[1]; // a corner of the box inside the rectangle
+  }
+  for(let i=0;i<8;i++)for(let bit=1;bit<8;bit<<=1){ // an edge of the box passing through a wall of the rectangle
+    if(i&bit)continue;
+    const p=P[i],r=P[i|bit];
+    for(let s=0;s<4;s++){
+      const k=s<2?0:2,m=2-k,v=s===0?x0:s===1?x1:s===2?z0:z1,d=r[k]-p[k];
+      if(Math.abs(d)<1e-9)continue;
+      const t=(v-p[k])/d;if(t<0||t>1)continue;
+      const o=p[m]+(r[m]-p[m])*t;if(o<(m?z0:x0)||o>(m?z1:x1))continue;
+      const yy=p[1]+(r[1]-p[1])*t;if(yy>top)top=yy;
+    }
+  }
+  for(let s=0;s<4;s++){ // an upright corner of the rectangle passing through the box: where it comes out on top
+    const dx=(s&1?x1:x0)-c.x,dz=(s&2?z1:z0)-c.z;let lo=-Infinity,hi=Infinity;
+    for(let k=0;k<3&&lo<=hi;k++){
+      const a=A[k],o=dx*a[0]+dz*a[2]-c.y*a[1];
+      if(Math.abs(a[1])<1e-9){if(Math.abs(o)>H[k])lo=Infinity;continue}
+      const m=(-H[k]-o)/a[1],n=(H[k]-o)/a[1];
+      lo=Math.max(lo,Math.min(m,n));hi=Math.min(hi,Math.max(m,n));
+    }
+    if(lo<=hi&&hi>top)top=hi;
+  }
+  return top;
+}
+// The highest point of the resting pile inside that rectangle, from the boxes themselves.
+function hPileTopIn(x0,x1,z0,z1){
+  let top=0;
+  for(const L of HEAP.levels.concat(HEAP.layers)){
+    const b=L.body;if(!b)continue;
+    const a=hAabb(L);
+    if(a.upperBound.y<=top||a.upperBound.x<x0||a.lowerBound.x>x1||a.upperBound.z<z0||a.lowerBound.z>z1)continue;
+    for(let i=0;i<b.shapes.length;i++){
+      const s=b.shapes[i],o=b.shapeOffsets[i],r=s.boundingSphereRadius;
+      if(o.y+r<=top||o.x+r<x0||o.x-r>x1||o.z+r<z0||o.z-r>z1)continue;
+      top=Math.max(top,s.halfExtents?hBoxTopIn(o,b.shapeOrientations[i],s.halfExtents,x0,x1,z0,z1):o.y+r);
+    }
+  }
+  return top;
+}
 function hDropFrame(J){
   // Always set down level, directly over the previous tray. No lean or kick.
   const L=HEAP.layers.at(-1),base=L?.frames[0].p;
   const x=base?clamp(base.x,-1.2,1.2):0,z=base?clamp(base.z,-1.2,1.2):0;
   J.rise=BOARD.surf+(TOP+Math.max(...J.rec.recs.map(p=>rvCrown(p).maxH)))*INSET/J.rec.n;
-  return hFrame(V3(x,HEAP.bounds.top+.54,z));
+  // Just above whatever lies under the board itself. HEAP.bounds.top is not that: it counts a fallen board by the
+  // middle of everything that belongs to it, so one leaning against the top with its blocks spilled far down the side
+  // was left out, and the next board was put down inside it. The two were then thrown apart at up to 39 a second,
+  // through whatever lay in the way: that is how blocks and trays ended up stuck through each other.
+  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity,low=Infinity;
+  for(const {shapes} of hPartsOf(J.rec))for(const s of shapes){
+    x0=Math.min(x0,s.c[0]-s.h[0]);x1=Math.max(x1,s.c[0]+s.h[0]);z0=Math.min(z0,s.c[2]-s.h[2]);z1=Math.max(z1,s.c[2]+s.h[2]);low=Math.min(low,s.c[1]-s.h[1]);
+  }
+  const top=Math.max(HEAP.bounds.top,hPileTopIn(x+x0-.12,x+x1+.12,z+z0-.12,z+z1+.12));
+  return hFrame(V3(x,top+.54-Math.min(0,low),z));
 }
 function hLaunch(){
   if(!G.picture||HEAP.job||G.mode!=='cleared')return;
@@ -25112,7 +25460,7 @@ function hLaunch(){
     p.state='tower';p.m.shadow.visible=false;p.m.root.rotation.set(0,0,0);p.m.root.position.copy(gridWorld(p,p.pos));p.m.root.scale.setScalar(cs);fly.add(p.m.root);
     p.tmpUntil=0;setMood(p,'cheer');
   }
-  hUpdateBounds();
+  hPinStuck();hUpdateBounds();
   const J={kind:'land',phase:'fly',t:0,fly,tray,pieces,rec,stand:HEAP.phase==='stand',bodies:[]};
   J.drop=hDropFrame(J);J.plan=hPrepare(J);J.dur=clamp(1.3+J.drop.p.y*.05,1.3,2);const dur=J.dur;HEAP.job=J;
   G.mode='stack';G.modeT=0;controls();say('');
@@ -25306,7 +25654,7 @@ function* hCollect(J){
   const changed=new Set(),loose=J.looseList||(J.loose?[{L:J.loose,ch:J.chunk}]:[]);
   for(const {L,ch} of loose){
     const row=levels.shift();
-    Object.assign(L,hFallenLevel(row.rec,row.frames));L.aabb=L.runEdges=null;changed.add(ch);
+    Object.assign(L,hFallenLevel(row.rec,row.frames));L.aabb=L.runEdges=L.boxes=null;changed.add(ch);
   }
   yield;
   hBurial(J,J.plan?loose.map(q=>q.L).concat(levels):HEAP.levels.slice(-hRecent).concat(levels));
@@ -25348,23 +25696,45 @@ function hKeep(J){
     }
   }while(J.instant||performance.now()-begin<3);
 }
-const H_DT=1/75,H_SUB={drag:.1,vmax:16,wmax:8,reach:.055,most:4};
+const H_DT=1/75,H_SUB={drag:.1,vmax:16,wmax:8,reach:.055,most:8,deep:.06};
 // Boards tumbling down a tall pile reached 20 a second. One tick then carried a tray .27, more
 // than its .19 floor and .11 rails, so boards ended up inside each other and stayed fused.
 // Air holds a falling board back (it levels off near 13 a second), spin is held down, and while
 // any point of a body still moves fast the tick is cut into parts small enough for a rail to stop.
+// Up to 8 parts (4 let the far corner of a spinning tray go .14 in one part, more than half a floor); a corner
+// that would still go further than 8 parts cover has its spin held back for that tick.
 function hStep(J){
-  let reach=0;
+  let reach=0;const far=H_SUB.most*H_SUB.reach/H_DT;
   for(const e of J.bodies){
-    const b=e.body,v=b.velocity,w=b.angularVelocity;
+    const b=e.body,v=b.velocity,w=b.angularVelocity,R=b.boundingRadius;
     let s=v.length();
     if(s>1){const k=Math.max(.5,1-H_SUB.drag*s*H_DT)*(s>H_SUB.vmax?H_SUB.vmax/s:1);v.scale(k,v);s*=k}
     let r=w.length();
     if(r>H_SUB.wmax){w.scale(H_SUB.wmax/r,w);r=H_SUB.wmax}
-    reach=Math.max(reach,(s+r*b.boundingRadius)*H_DT);
+    if(s+r*R>far){const k=Math.max(0,far-s)/(r*R);w.scale(k,w);r*=k}
+    reach=Math.max(reach,(s+r*R)*H_DT);
   }
   const n=Math.min(H_SUB.most,Math.ceil(reach/H_SUB.reach)||1);
   for(let i=0;i<n;i++)hWorld.step(H_DT/n);
+}
+// A contact is pushed apart by a share of its depth every step, so a tick cut into 8 parts pushes 8 times as hard.
+// For a blow that is right: it has only gone as deep as it could travel in one part. But two parts already lying
+// deep in each other (a pair left jammed by an older version, or one squeezed there) were thrown apart at 20 to 40
+// a second, through whatever was in the way, and jammed again somewhere else. So the part of a contact deeper than
+// any blow leaves it (.06) is pushed out as hard as a whole tick would, however the tick is cut. Only how deep the
+// solver takes the contact to be changes: the point on one side is moved out along the normal, which leaves both
+// lever arms as they are. A tick that is not cut is untouched.
+{
+  const np=hWorld.narrowphase,find=np.getContacts;
+  np.getContacts=function(p1,p2,world,result,old,fr,frPool){
+    find.call(this,p1,p2,world,result,old,fr,frPool);
+    const cut=1-world.dt/H_DT;if(cut<.01)return;
+    for(let i=0;i<result.length;i++){
+      const c=result[i],a=c.bi.position,b=c.bj.position,n=c.ni,ri=c.ri,rj=c.rj;
+      const depth=-((b.x+rj.x-a.x-ri.x)*n.x+(b.y+rj.y-a.y-ri.y)*n.y+(b.z+rj.z-a.z-ri.z)*n.z);
+      if(depth>H_SUB.deep){const k=(depth-H_SUB.deep)*cut;rj.x+=n.x*k;rj.y+=n.y*k;rj.z+=n.z*k}
+    }
+  };
 }
 function hMotion(J,dt){
   J.clock+=Math.min(.06,dt);
@@ -25509,7 +25879,7 @@ function hSettleNow(){
 // a board that was finished but never put on the pile (the page was closed on the clear card)
 function hLandPending(rec){
   const J={kind:'land',phase:'fly',t:0,fly:new THREE.Group(),tray:new THREE.Group(),pieces:[],rec,stand:HEAP.phase==='stand',bodies:[]};
-  hUpdateBounds();J.drop=hDropFrame(J);HEAP.job=J;hSettleNow();
+  hPinStuck();hUpdateBounds();J.drop=hDropFrame(J);HEAP.job=J;hSettleNow();
 }
 function rvRunEdges(){
   // Keep disjoint spans in each strip. A gap between two heaps may be a lane.
