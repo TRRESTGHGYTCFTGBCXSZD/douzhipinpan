@@ -17083,21 +17083,77 @@ function rvEntryView(){
   }
   return {target:V3(cx,0,cz),pos:V3(cx,dist*sin,cz+dist*cos),fov};
 }
+// The way in, looked at beforehand: rvRunRoute already goes round the pile; here each block also keeps off the tray's
+// corners and is never where another one is at the same moment. Same sums as updateRun and placeRunner.
+const RUN_STEP = 1 / 20, RUN_LONG = 160;
+// Follow one try step by step, a disc on each of its cells, against what stands in the way and everyone already
+// placed. Gives up as soon as it is no better than the best so far (`worst`: seconds spent inside something).
+function runTry(p, R, line, taken, worst) {
+  const sc = G.rackScale, m = p.cells.length * 2, r = sc * 0.66 + 0.05, reach = 0.5 * Math.hypot(p.w, p.h) * sc, B = G.layout.S / 2 + 0.05;
+  const a = new Float32Array(RUN_LONG * m), c = new Float32Array(RUN_LONG * 2), { X, Z, D } = line, L = R.L;
+  const inBox = (x, z, cz, half) => Math.hypot(Math.max(0, Math.abs(x) - half), Math.max(0, Math.abs(z - cz) - half)) < r;
+  let n = 0, bad = 0, j = 1, dist = 0, skid = -1, from = 0, h = 0, trip = 0, fell = false, done = false, left = 12;
+  for (; n < RUN_LONG; n++) {
+    const t = n * RUN_STEP; let x = p.spot.x, z = p.spot.z;
+    if (done) { if (!left--) break; h *= 0.7; }
+    else {
+      if (t >= R.d0) {
+        if (skid < 0) {
+          let v = R.v; if (R.trip && !fell && dist >= R.trip.at) fell = true;
+          if (fell && trip < R.trip.dur) { trip += RUN_STEP; v *= trip < 0.42 ? 0.55 : 0.05; }
+          dist = Math.min(L, dist + v * RUN_STEP); if (dist >= L - 1.5) { skid = 0; from = dist; }
+        } else { skid += RUN_STEP; const k = easeOut(skid / 0.5); dist = lerp(from, L, k); if (k >= 1) done = true; }
+      }
+      while (j < D.length - 1 && D[j] < dist) j++;
+      const len = Math.max(1e-6, D[j] - D[j - 1]), k = clamp((dist - D[j - 1]) / len), tx = (X[j] - X[j - 1]) / len, tz = (Z[j] - Z[j - 1]) / len;
+      const w = skid < 0 && t > R.d0 ? Math.sin((G.time + t) * 4.2 + p.seed * 3) * 0.16 * (1 - dist / L * 0.8) * smooth((L - dist) / 5) : 0;
+      x = lerp(X[j - 1], X[j], k) + tz * w; z = lerp(Z[j - 1], Z[j], k);
+      h = lerpAngle(h, Math.atan2(tx, tz) * (skid < 0 ? 1 : 1 - easeOut(skid / 0.5)), clamp(RUN_STEP * 9));
+    }
+    const cs = Math.cos(h), sn = Math.sin(h), at = n * m; let hit = 0; c[n * 2] = x; c[n * 2 + 1] = z;
+    for (let i = 0; i < m; i += 2) {
+      const [u, v] = p.cells[i / 2], e = (u + 0.5 - p.w / 2) * sc, f = (v + 0.5 - p.h / 2) * sc, ax = x + e * cs + f * sn, az = z - e * sn + f * cs;
+      a[at + i] = ax; a[at + i + 1] = az; if (inBox(ax, az, 0, B)) hit = 2;
+    }
+    for (let q = 0; q < taken.length && !hit; q++) {
+      const o = taken[q], k = Math.min(n, o.n - 1); if (Math.hypot(x - o.c[k * 2], z - o.c[k * 2 + 1]) > reach + o.reach + 2 * r) continue;
+      for (let i = 0; i < m && !hit; i += 2) for (let l = k * o.m; l < (k + 1) * o.m; l += 2) if (Math.hypot(a[at + i] - o.a[l], a[at + i + 1] - o.a[l + 1]) < 2 * r - 0.02) { hit = 1; break; }
+    }
+    bad += hit * RUN_STEP; if (bad >= worst) return null;
+  }
+  return { a, c, n, m, reach, bad };
+}
+function runLine(points) { // where it goes, and how far it has run at each point
+  const n = points.length, X = new Float32Array(n), Z = new Float32Array(n), D = new Float32Array(n);
+  for (let i = 0; i < n; i++) { X[i] = points[i].x; Z[i] = points[i].z; if (i) D[i] = D[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); }
+  return { X, Z, D };
+}
+function planRuns(edges, late) {
+  const sc = G.rackScale, r = Math.random, taken = [], rank = { '-1': 0, '1': 0 };
+  // Whoever stands furthest in goes first.
+  const order = G.pieces.slice().sort(G.layout.portrait ? (a, b) => Math.abs(a.spot.x) - Math.abs(b.spot.x) || b.spot.z - a.spot.z
+    : (a, b) => (b.spot.z + b.h * sc / 2) - (a.spot.z + a.h * sc / 2) || a.spot.x - b.spot.x);
+  for (const p of order) {
+    const n = rank[p.spot.x < 0 ? -1 : 1]++; let best = null, run = null;
+    for (let t = 0; t < 40 && !(best && best.bad === 0); t++) { // roll again until it is clear
+      const curve = rvRunRoute(p, edges), line = runLine(curve.points), L = line.D[line.D.length - 1], loose = 1 + t * 0.05;
+      const d0 = n * rand(0.16, 0.24) * loose + r() * 0.12 + late, trip = r() < 0.3 && t < 25 ? { at: L * rand(0.3, 0.6), dur: 0.72, t: -1 } : null;
+      const R = { curve, L, v: L / (rand(3.5, 4.0) - (trip ? 0.5 : 0)), d0, trip, dist: 0, skid: -1, skidFrom: 0, sepX: 0, minX: -Infinity, maxX: Infinity, sweat: r() < 0.45, lastStep: 0 };
+      const got = runTry(p, R, line, taken, best ? best.bad : Infinity); if (got) { best = got; run = R; }
+    }
+    run.L = run.curve.getLength(); p.run = run; p.wp.copy(run.curve.points[0]); taken.push(best);
+  }
+}
 function startIntro(fromTitle) {
   G.mode = 'intro'; G.modeT = 0; G.introCamStarted = false; document.body.classList.add('cinema');
   G.clock++; saveClock(); binLevelStart(); // one more attempt: everything in the bin is one step older
   const edges=rvRunEdges();
   for (const p of G.pieces) {
     p.state = 'run'; p.sc = G.rackScale; p.fade = 1;
-    const r=Math.random,curve=rvRunRoute(p,edges);
-    const Lc = curve.getLength();
-    const late = fromTitle === 'tower' ? .6 : fromTitle==='restart'?.36:0, d0 = rand(0.0, 0.55) + late, Ta = rand(3.6, 4.6) + late;
-    const trip = r() < 0.33 ? { at: Lc * rand(0.3, 0.6), dur: 0.72, t: -1 } : null;
-    const v = Lc / (Ta - d0 - (trip ? trip.dur * 0.7 : 0));
-    p.run = { curve, L: Lc, v, d0, trip, dist: 0, skid: -1, skidFrom: 0, sepX: 0, minX: -Infinity, maxX: Infinity, sweat: r() < 0.45, lastStep: 0 };
-    p.wp.copy(curve.points[0]); p.heading = 0; p.phase = r() * TAU; setMood(p, 'run');
+    p.heading = 0; p.phase = Math.random() * TAU; setMood(p, 'run');
     p.m.root.visible = true;
   }
+  planRuns(edges, fromTitle === 'tower' ? .6 : fromTitle === 'restart' ? .36 : 0);
   // newcomers that come close to the bin stop and stare at it for a moment; the fuller it is, the longer they stand
   G.binCued = false;
   const nBin = BINS.items.length;
@@ -17185,22 +17241,6 @@ function arrive(p) {
     for (let i = 0; i < 2; i++) spawn('sweat', p.wp.clone().add(V3((i ? 0.35 : -0.35) * p.w * p.sc, 0.55, -p.h * p.sc * 0.3)), V3((i ? 1 : -1) * rand(0.5, 1.1), rand(1.8, 2.6), rand(-0.4, 0.1)), 0.6, 0.2, { g: 8 });
   }
   else SND.pant && SND.pant(p);
-}
-function separation(dt) {
-  const runners = G.pieces.filter(p => p.state === 'run' && p.run && p.run.skid < 0 && G.modeT > p.run.d0);
-  for (let i = 0; i < runners.length; i++) for (let j = i + 1; j < runners.length; j++) {
-    const a = runners[i], b = runners[j]; const ra = Math.max(a.w, a.h) * a.sc * 0.5, rb = Math.max(b.w, b.h) * b.sc * 0.5;
-    const dx = b.wp.x - a.wp.x, dz = b.wp.z - a.wp.z, d = Math.hypot(dx, dz) || 0.01, min = (ra + rb) * 0.92;
-    if (d < min) {
-      const push=(min-d)*.5*(Math.abs(dx)<.01 ? (a.spot.x<=b.spot.x?1:-1) : dx/d);
-      // Give unused separation to the runner with space on its side.
-      const A=a.run,B=b.run;
-      const ax=clamp(A.sepX-push,A.minX,A.maxX)-A.sepX;
-      const bx=clamp(B.sepX+2*push+ax,B.minX,B.maxX)-B.sepX;
-      A.sepX=clamp(A.sepX+bx-2*push,A.minX,A.maxX);
-      B.sepX+=bx;
-    }
-  }
 }
 
 /* ---------- 14. per-frame piece animation ---------- */
@@ -20673,7 +20713,6 @@ function updateGame(dt) {
     return;
   }
   if (G.mode === 'intro') {
-    separation(dt);
     // Move into the playing view only once the runners have their feet down.
     if(!G.introCamStarted && G.pieces.every(p=>p.state!=='run'&&!p.run?.shift)){
       G.introCamStarted=true;camMove(G.camGame,.88,smoother);
@@ -26355,7 +26394,7 @@ function rvRunRoute(p,edges){
   const pad=.5*Math.max(p.w,p.h)*p.sc+rand(.32,.77);
   const lane=half+pad;
   const stops=[{z:start,x:x0},{z:sp.z,x:side*sp.x},{z:-half-1,x:lane}];
-  if(portrait)stops.push({z:half+.26,x:lane});
+  if(portrait)stops.push({z:Math.min(sp.z-.15,half+.26+.4*Math.max(p.w,p.h)*p.sc),x:lane}); // past the corner with its whole length before it turns in
   // A tray-adjacent fragment leaves very little depth for the last turn.
   const step=sp.z-(TOWER.Z+HEAP.bounds.z1)<3 ? .16 : .55;
   const n=Math.ceil((sp.z-start)/step),dz=(sp.z-start)/n;
