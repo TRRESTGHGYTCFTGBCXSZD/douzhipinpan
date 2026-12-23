@@ -163,6 +163,11 @@ window.__Puzz_NewFormat__ = [
 	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
 	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
 	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
+	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
+	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
+	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
+	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
+	{size:1,blocks:[{shape:"1",cuttable:true},],cuts:0,diff:1},
 ]
 window.__PuzzBinCustom__ = [
 	{

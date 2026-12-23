@@ -5148,7 +5148,7 @@ function leaveBeat() {
 function showClear() {
   G.clearShown = true;
   if (!G.picture.saved) gameText.bind($('#clearSub'), 'saveUnconfirmed', { level: G.level });
-  $('#skiptofrontier').hidden = G.level+1 < G.frontier
+  $('#skiptofrontier').hidden = G.level-1 < G.frontier
   gameText.bind($('#skiptofrontier'), 'continueLevel', { level: G.frontier });
   gameText.bind($('#nextBtn'), 'nextLevel', { level: G.frontier });
   $('#clearDlg').classList.add('open'); SND.fanfare && SND.fanfare();
