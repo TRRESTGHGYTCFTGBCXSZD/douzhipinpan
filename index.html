@@ -3234,32 +3234,88 @@ function setupLevel(L, cast = null) {
 }
 
 /* ---------- 13. intro: the crowd ---------- */
+/* The way in, looked at beforehand: every block keeps its own size away from the tower and the tray, and is never
+   where another one is at the same moment. Same sums as updateRun and placeRunner: change them together. */
+const RUN_STEP = 1 / 20, RUN_LONG = 160;
+// Follow one try step by step, a disc on each of its cells, against what stands in the way and everyone already
+// placed. Gives up as soon as it is no better than the best so far (`worst`: seconds spent inside something).
+function runTry(p, R, line, taken, worst) {
+  const sc = G.rackScale, m = p.cells.length * 2, r = sc * 0.66 + 0.05, reach = 0.5 * Math.hypot(p.w, p.h) * sc, T = (INSET + 1.3) / 2, B = BOARD.S / 2 + 0.05;
+  const a = new Float32Array(RUN_LONG * m), c = new Float32Array(RUN_LONG * 2), { X, Z, D } = line, L = R.L;
+  const inBox = (x, z, cz, half) => Math.hypot(Math.max(0, Math.abs(x) - half), Math.max(0, Math.abs(z - cz) - half)) < r;
+  let n = 0, bad = 0, j = 1, dist = 0, skid = -1, from = 0, h = 0, trip = 0, fell = false, done = false, left = 12;
+  for (; n < RUN_LONG; n++) {
+    const t = n * RUN_STEP; let x = p.spot.x, z = p.spot.z;
+    if (done) { if (!left--) break; h *= 0.7; }
+    else {
+      if (t >= R.d0) {
+        if (skid < 0) {
+          let v = R.v; if (R.trip && !fell && dist >= R.trip.at) fell = true;
+          if (fell && trip < R.trip.dur) { trip += RUN_STEP; v *= trip < 0.42 ? 0.55 : 0.05; }
+          dist = Math.min(L, dist + v * RUN_STEP); if (dist >= L - 1.5) { skid = 0; from = dist; }
+        } else { skid += RUN_STEP; const k = easeOut(skid / 0.5); dist = lerp(from, L, k); if (k >= 1) done = true; }
+      }
+      while (j < D.length - 1 && D[j] < dist) j++;
+      const len = Math.max(1e-6, D[j] - D[j - 1]), k = clamp((dist - D[j - 1]) / len), tx = (X[j] - X[j - 1]) / len, tz = (Z[j] - Z[j - 1]) / len;
+      const w = skid < 0 && t > R.d0 ? Math.sin((G.time + t) * 4.2 + p.seed * 3) * 0.16 * (1 - dist / L * 0.8) : 0;
+      x = lerp(X[j - 1], X[j], k) + tz * w; z = lerp(Z[j - 1], Z[j], k) - tx * w;
+      h = lerpAngle(h, Math.atan2(tx, tz) * (skid < 0 ? 1 : 1 - easeOut(skid / 0.5)), clamp(RUN_STEP * 9));
+    }
+    const cs = Math.cos(h), sn = Math.sin(h), at = n * m; let hit = 0; c[n * 2] = x; c[n * 2 + 1] = z;
+    for (let i = 0; i < m; i += 2) {
+      const [u, v] = p.cells[i / 2], e = (u + 0.5 - p.w / 2) * sc, f = (v + 0.5 - p.h / 2) * sc, ax = x + e * cs + f * sn, az = z - e * sn + f * cs;
+      a[at + i] = ax; a[at + i + 1] = az; if (inBox(ax, az, TOWER.Z, T) || inBox(ax, az, 0, B)) hit = 3;
+    }
+    for (let q = 0; q < taken.length && !hit; q++) {
+      const o = taken[q], k = Math.min(n, o.n - 1); if (Math.hypot(x - o.c[k * 2], z - o.c[k * 2 + 1]) > reach + o.reach + 2 * r) continue;
+      for (let i = 0; i < m && !hit; i += 2) for (let l = k * o.m; l < (k + 1) * o.m; l += 2) if (Math.hypot(a[at + i] - o.a[l], a[at + i + 1] - o.a[l + 1]) < 2 * r - 0.02) { hit = 1; break; }
+    }
+    bad += hit * RUN_STEP; if (bad >= worst) return null;
+  }
+  return { a, c, n, m, reach, bad };
+}
+function runLine(points) { // where it goes, and how far it has run at each point
+  const n = points.length, X = new Float32Array(n), Z = new Float32Array(n), D = new Float32Array(n);
+  for (let i = 0; i < n; i++) { X[i] = points[i].x; Z[i] = points[i].z; if (i) D[i] = D[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); }
+  return { X, Z, D };
+}
+function planRuns(late) {
+  const lay = G.layout, S = lay.S, sc = G.rackScale, r = Math.random, taken = [], rank = { '-1': 0, '1': 0 };
+  // Whoever stands furthest in goes first, and the two sides of the tower take turns.
+  const order = G.pieces.slice().sort(lay.portrait ? (a, b) => Math.abs(a.spot.x) - Math.abs(b.spot.x) || b.spot.z - a.spot.z
+    : (a, b) => (b.spot.z + b.h * sc / 2) - (a.spot.z + a.h * sc / 2) || a.spot.x - b.spot.x);
+  for (const p of order) {
+    const side = lay.portrait && Math.abs(p.spot.x) >= 0.4 ? Math.sign(p.spot.x) : rank[1] <= rank[-1] ? 1 : -1, n = rank[side]++;
+    const half = 0.5 * Math.hypot(p.w, p.h) * sc; let best = null, run = null;
+    for (let t = 0; t < 40 && !(best && best.bad === 0); t++) { // roll again until it is clear; the later the try, the wider it ranges
+      const loose = 1 + t * 0.05, passX = side * ((INSET + 1.3) / 2 + half + 0.2 + r() * 1.3 * loose);
+      const z0 = TOWER.Z - rand(16, 30) * loose, x0 = passX + side * rand(-0.5, 3.5);
+      const pts = [V3(x0, 0, z0), V3(passX, 0, TOWER.Z - 3.4), V3(passX, 0, TOWER.Z + 3.4)];
+      if (lay.portrait) {
+        const lane = side * (Math.max(S / 2, lay.regionW / 2 - 0.35) + half * 0.92 + 0.12 + r() * 0.4 * loose);
+        pts.push(V3(lane, 0, -S / 2 - 1.6), V3(lane, 0, S / 2 + 0.2), V3(lerp(lane, p.spot.x, 0.12), 0, Math.max(S / 2 + 0.6, p.spot.z - 0.5)));
+      } else {
+        const col = Math.max(p.spot.x, S / 2 + half * 0.9 + 0.15);
+        pts.push(V3(lerp(passX, col, 0.55), 0, -S / 2 - 6), V3(col, 0, -S / 2 - 2), V3(p.spot.x, 0, Math.max(-S / 2 - 1.4, p.spot.z - 1.8)));
+      }
+      pts.push(V3(p.spot.x, 0, p.spot.z));
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), line = runLine(curve.getPoints(60)), L = line.D[60];
+      const d0 = n * rand(0.16, 0.24) * loose + r() * 0.12 + late, trip = r() < 0.3 && t < 25 ? { at: L * rand(0.3, 0.6), dur: 0.72, t: -1 } : null;
+      const R = { curve, L, v: L / (rand(3.5, 4.0) - (trip ? 0.5 : 0)), d0, trip, dist: 0, skid: -1, skidFrom: 0, sweat: r() < 0.45, lastStep: 0 };
+      const got = runTry(p, R, line, taken, best ? best.bad : Infinity); if (got) { best = got; run = R; }
+    }
+    run.L = run.curve.getLength(); p.run = run; p.wp.copy(run.curve.points[0]); taken.push(best);
+  }
+}
 function startIntro(fromTitle) {
   G.mode = 'intro'; G.modeT = 0; G.introCamStarted = false; document.body.classList.add('cinema');
   G.clock++; saveClock(); binLevelStart(); // one more attempt: everything in the bin is one step older
-  const lay = G.layout, S = lay.S;
   for (const p of G.pieces) {
     p.state = 'run'; p.sc = G.rackScale; p.fade = 1;
-    const sp = p.spot; const r = Math.random;
-    const x0 = lay.portrait ? rand(-8, 8) + sp.x * 0.3 : sp.x + rand(-7, 7), z0 = TOWER.Z - rand(16, 32);
-    const side0 = Math.abs(x0) < 0.4 ? (r() < 0.5 ? -1 : 1) : Math.sign(x0), pass = V3(side0 * rand(3.3, 4.6), 0, TOWER.Z); // round the tower
-    let pts;
-    if (lay.portrait) {
-      let side = Math.sign(sp.x); if (Math.abs(sp.x) < 0.4) side = r() < 0.5 ? -1 : 1;
-      const lane = side * (S / 2 + 0.8 + r() * 0.45);
-      pts = [V3(x0, 0, z0), pass, V3(lerp(pass.x, lane, 0.55), 0, -S / 2 - 7 - r() * 3), V3(lane, 0, -S / 2 - 1.2), V3(lane, 0, S / 2 + 0.05), V3(sp.x, 0, sp.z)];
-    } else {
-      pts = [V3(x0, 0, z0), pass, V3(lerp(pass.x, sp.x, 0.6) + rand(-1, 1), 0, -S / 2 - 7 - r() * 3), V3(sp.x + rand(-.4, .4), 0, sp.z - 2.2), V3(sp.x, 0, sp.z)];
-    }
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); curve.arcLengthDivisions = 300;
-    const Lc = curve.getLength();
-    const late = fromTitle === 'tower' ? 0.5 : 0, d0 = rand(0.0, 0.55) + late, Ta = rand(3.6, 4.6) + late;
-    const trip = r() < 0.33 ? { at: Lc * rand(0.3, 0.6), dur: 0.72, t: -1 } : null;
-    const v = Lc / (Ta - d0 - (trip ? trip.dur * 0.7 : 0));
-    p.run = { curve, L: Lc, v, d0, trip, dist: 0, skid: -1, skidFrom: 0, sepX: 0, sepZ: 0, sweat: r() < 0.45, lastStep: 0 };
-    p.wp.copy(pts[0]); p.heading = 0; p.phase = r() * TAU; setMood(p, 'run');
+    p.heading = 0; p.phase = Math.random() * TAU; setMood(p, 'run');
     p.m.root.visible = true;
   }
+  planRuns(fromTitle === 'tower' ? 0.5 : 0);
   // newcomers that come close to the bin stop and stare at it for a moment; the fuller it is, the longer they stand
   G.binCued = false;
   const nBin = BINS.items.length;
@@ -3299,8 +3355,7 @@ function placeRunner(p, adv, dt) {
   const pt = R.curve.getPointAt(u), tg = R.curve.getTangentAt(Math.min(0.999, u + 0.001));
   const sideX = tg.z, sideZ = -tg.x;
   const weave = (R.skid < 0 && G.modeT > R.d0) ? Math.sin(G.time * 4.2 + p.seed * 3) * 0.16 * (1 - u * 0.8) : 0;
-  p.wp.set(pt.x + sideX * weave + R.sepX, 0, pt.z + sideZ * weave + R.sepZ);
-  R.sepX *= Math.exp(-dt * 2.5); R.sepZ *= Math.exp(-dt * 2.5);
+  p.wp.set(pt.x + sideX * weave, 0, pt.z + sideZ * weave);
   const want = Math.atan2(tg.x, tg.z) * (R.skid < 0 ? 1 : 1 - easeOut(R.skid / 0.5));
   p.heading = lerpAngle(p.heading, want, clamp(dt * 9));
   if (G.modeT >= R.d0) {
@@ -3319,14 +3374,6 @@ function arrive(p) {
     for (let i = 0; i < 2; i++) spawn('sweat', p.wp.clone().add(V3((i ? 0.35 : -0.35) * p.w * p.sc, 0.55, -p.h * p.sc * 0.3)), V3((i ? 1 : -1) * rand(0.5, 1.1), rand(1.8, 2.6), rand(-0.4, 0.1)), 0.6, 0.2, { g: 8 });
   }
   else SND.pant && SND.pant(p);
-}
-function separation(dt) {
-  const runners = G.pieces.filter(p => p.state === 'run' && p.run && p.run.skid < 0 && G.modeT > p.run.d0);
-  for (let i = 0; i < runners.length; i++) for (let j = i + 1; j < runners.length; j++) {
-    const a = runners[i], b = runners[j]; const ra = Math.max(a.w, a.h) * a.sc * 0.5, rb = Math.max(b.w, b.h) * b.sc * 0.5;
-    const dx = b.wp.x - a.wp.x, dz = b.wp.z - a.wp.z, d = Math.hypot(dx, dz) || 0.01, min = (ra + rb) * 0.92;
-    if (d < min) { const push = (min - d) * 0.5, nx = dx / d, nz = dz / d; a.run.sepX -= nx * push; a.run.sepZ -= nz * push * 0.4; b.run.sepX += nx * push; b.run.sepZ += nz * push * 0.4; }
-  }
 }
 
 /* ---------- 14. per-frame piece animation ---------- */
@@ -3671,6 +3718,68 @@ function startHoldVisual(p) {
   } else { remembers(p);setMood(p, 'scared'); SND.whimper && SND.whimper(p); }
   if (G.guide && G.guide.p !== p) hideGuide();
 }
+function rvHigh(q){
+  const m=q.m.slab,g=m.geometry;
+  if(!g.boundingBox)g.computeBoundingBox();
+  m.updateWorldMatrix(true,false);
+  const e=m.matrixWorld.elements,{min:a,max:b}=g.boundingBox;
+  let top=e[13]+Math.max(e[1]*a.x,e[1]*b.x)+Math.max(e[5]*a.y,e[5]*b.y)+Math.max(e[9]*a.z,e[9]*b.z);
+  // Raised arms can reach higher than the face on the shorter pieces.
+  for(const arm of q.m.arms)if(arm.visible){
+    const p=arm.position;
+    top=Math.max(top,e[13]+e[1]*p.x+e[5]*p.y+e[9]*p.z+.73*q.sc);
+  }
+  return top;
+}
+function rvTravelY(p,sc,flight=false){
+  let y=.42;
+  for(const q of G.pieces){
+    if(q===p||!q.m||!q.m.root.visible||q.discarded)continue;
+    if(q.state!=='board'&&q.state!=='rack'&&q.state!=='pant'&&q.state!=='tween')continue;
+    let high=rvHigh(q);
+    if(flight){
+      // Leave room for a neighbour to jump while a tap or undo is in flight.
+      const rise=q.state==='board'?.24:.68;
+      high=Math.max(high,(q.state==='board'?BOARD.surf:0)+q.sc*(rise+Math.max(q.m.slab.geometry.boundingBox.max.y*1.04,1.37)));
+    }
+    y=Math.max(y,high);
+  }
+  return y+.085+sc*(.37+.034*(p.w+p.h));
+}
+function rvClearHand(h){
+  // Use the same camera rays for the grip and footprint at every height.
+  // The rendered block moves toward the eye, so neither hand nor snap cell
+  // jumps when another block raises its head or when passing the bin.
+  const p=h.p,root=p.m.root,eye=camera.position;
+  // A quick swing tips it: lift it by as much as its lowest corner drops.
+  const r=p.m.body.rotation, dip=.5*p.sc*(Math.abs(Math.sin(r.z))*p.w+Math.abs(Math.sin(r.x))*p.h);
+  const y0=h.base, y=Math.max(y0,h.rim,rvTravelY(p,p.sc)+Math.max(0,dip-.034*p.sc*(p.w+p.h)));
+  const k=clamp((eye.y-y)/Math.max(.01,eye.y-y0),.1,1);
+  root.position.set(lerp(eye.x,p.wp.x,k),y,lerp(eye.z,p.wp.z,k));
+  root.scale.setScalar(k*p.sc);
+}
+function rvFly(p,to,toScale,dur,opt){
+  const from=p.m.root.position.clone(),end=to.clone(),sc=Math.max(p.sc,toScale);
+  if(opt.toBoard)end.y=BOARD.surf;
+  const reach=carryRadius(p,sc);
+  let sky=Math.max(from.y,end.y,rvTravelY(p,sc,true));
+  if(binPathGap(from,end,reach)<0)sky=Math.max(sky,carryHeight(sc,reach));
+  const up=clamp((sky-from.y)/sky)*.235;
+  p.tw={from,to:end,s0:p.m.root.scale.x,s1:toScale,t:0,dur,sky,up,
+    lift:0,toBoard:opt.toBoard,done:opt.done,arms:opt.arms};
+  p.state='tween';
+}
+function rvFlyStep(p,tw,k){
+  // Travel horizontally only while clear, then settle vertically into the slot.
+  const e=smooth((k-tw.up)/(.72-tw.up));
+  p.sc=lerp(tw.s0,tw.s1,e);
+  p.wp.lerpVectors(tw.from,tw.to,e);
+  p.wp.y=k<tw.up?lerp(tw.from.y,tw.sky,smooth(k/tw.up)):lerp(tw.sky,tw.to.y,smooth((k-.72)/.28));
+  if(k>=1){
+    if(tw.toBoard)p.wp.y=0;
+    p.tw=null;tw.done?.();
+  }
+}
 function dragTo(cx, cy) {
   const h = G.hold; const p = h.p; h.lastX = cx; h.lastY = cy;
   const dist = Math.hypot(cx - h.sx, cy - h.sy);
@@ -3702,9 +3811,9 @@ function dragTo(cx, cy) {
     low.lerp(high, rise);
   }
   const wx = low.x, wz = low.z;
-  p.sc = sc; p.wp.set(wx, rise * (hoverY - heldLift), wz);
-  p.m.root.position.set(wx, p.wp.y + heldLift, wz);
-  p.m.root.scale.setScalar(sc);
+  h.base = lerp(yG - TOP * sc, hoverY, rise); h.rim = 0;
+  p.sc = sc; p.wp.set(wx, h.base - heldLift, wz);
+  rvClearHand(h);
   const x = (wx - p.w / 2 * sc) / cs + n / 2, y = (wz - p.h / 2 * sc) / cs + n / 2;
   h.cand = h.overBoard ? localDrop(p, x, y, h.cand) : null;
   const raw = h.overBoard ? { x: Math.round(x), y: Math.round(y) } : null;
@@ -3759,6 +3868,7 @@ function tapPlace(p, cx, cy) {
   putDown(p, pos, h, true);
 }
 function flyTo(p, to, toScale, dur, opt = {}) {
+  if (G.mode === 'play' && !G.cut && (p.state === 'held' || p.state === 'board' || p.state === 'rack' || p.state === 'tween')) { rvFly(p, to, toScale, dur, opt); return; }
   const from = p.wp.clone(); if (p.state === 'held' && !opt.toBoard) from.y += 0.5; // keep the height it had in the hand (tweens to the board carry their own lift)
   let carryY = 0;
   if (p.state === 'held') {
@@ -3769,10 +3879,11 @@ function flyTo(p, to, toScale, dur, opt = {}) {
     }
   }
   p.state = 'tween';
-  p.tw = { from, to: to.clone(), s0: p.sc, s1: toScale, t: 0, dur, carryY, arc: opt.arc ?? 0.6, lift: 0, done: opt.done, toBoard: opt.toBoard, arms: opt.arms };
+  p.tw = { from, to: to.clone(), s0: p.sc, s1: toScale, t: -(opt.wait || 0), dur, carryY, arc: opt.arc ?? 0.6, lift: 0, done: opt.done, toBoard: opt.toBoard, arms: opt.arms };
 }
 function updateTween(p, dt) {
   const tw = p.tw; tw.t += dt; const k = clamp(tw.t / tw.dur), e = smooth(k);
+  if (tw.sky) { rvFlyStep(p, tw, k); return; }
   p.sc = lerp(tw.s0, tw.s1, e);
   if (tw.carryY) {
     // A cancelled or missed drop must clear the wall on the way home, too.
@@ -4704,8 +4815,18 @@ function finishCut(F) {
   F.done = true; removeStrands(); splitEnd(F); if (SCI) SCI.visible = false;
   for (const q of F.parts) { q.fxArms = null; q.grip = null; }
   computeLayout(false);
+  // The halves must not cross on the way back: keep whichever order in the rack makes for the shorter flights,
+  // then let the one nearest the rack leave first, the next a moment later and higher.
+  const [ha, hb] = F.parts;
+  if (hb) {
+    const way = () => ha.wp.distanceToSquared(ha.spot) + hb.wp.distanceToSquared(hb.spot);
+    const trade = () => { const o = G.rackOrder, i = o.indexOf(ha), j = o.indexOf(hb); o[i] = hb; o[j] = ha; computeLayout(false); };
+    const now = way(); trade(); if (way() > now - 0.01) trade();
+  }
+  const go = V3(); for (const q of F.parts) go.add(q.spot).sub(q.wp); go.y = 0;
+  const line = F.parts.slice().sort((a, b) => b.wp.dot(go) - a.wp.dot(go));
   for (const q of G.pieces) {
-    if (F.parts.includes(q)) { const qq = q; flyTo(q, q.spot, G.rackScale, 0.55, { arc: 0.9, done: () => { qq.state = 'rack'; setMood(qq, 'hurt'); if (qq.hasFace) setMood(qq, 'pain', 1.6); } }); }
+    if (F.parts.includes(q)) { const qq = q, nth = line.indexOf(q); flyTo(q, q.spot, G.rackScale, 0.55, { arc: 0.7 + 0.8 * nth, wait: 0.2 * nth, done: () => { qq.state = 'rack'; setMood(qq, 'hurt'); if (qq.hasFace) setMood(qq, 'pain', 1.6); } }); }
     else if (q.state === 'rack') { const qq = q; flyTo(q, q.spot, G.rackScale, 0.45, { arc: 0.25, done: () => { qq.state = 'rack'; setMood(qq, baseRackMood(qq)); } }); }
   }
   camMove(G.camGame, 0.85, smoother);
@@ -5051,7 +5172,7 @@ function updateRestartSweep(dt) {
   for (const [i, e] of sweep.entries.entries()) {
     const p = e.p;
     if (p.discarded) continue;
-    const u = clamp((t - 0.78 - 0.58 * i / Math.max(1, sweep.entries.length - 1)) / 1.32);
+    const u = clamp((t - 0.78 - 0.17 * i) / 1.32);
     const root = p.m.root, aware = !e.onBoard || sweep.tipped;
     if (p.hasFace) {
       setMood(p, aware ? (u > 0.52 ? 'fall' : 'shock') : boardMood(p));
@@ -5063,7 +5184,7 @@ function updateRestartSweep(dt) {
     if (e.onBoard) root.position.applyQuaternion(BOARD.group.quaternion).add(BOARD.group.position);
     const rise = easeOut(u / 0.44), cross = smooth((u - 0.44) / 0.26), fall = easeIn((u - 0.70) / 0.30);
     let landed;
-    let y = e.entryY + 0.25 * Math.sin(Math.PI * clamp(u / 0.70));
+    let y = e.entryY + 0.25 * Math.sin(Math.PI * clamp(u / 0.70)) + (i % 3) * 0.55 * (1 - smooth((u - 0.5) / 0.2));
     if (fall > 0) {
       const landing = binLanding(p, e.k, e.pose, e.pts);
       y = lerp(e.entryY, landing.y, fall);
@@ -5169,6 +5290,7 @@ function nextLevel(which) {
   if ((G.replay ? G.frontier : G.level + 1) === BIN_UNLOCK_LEVEL) {
     G.lift.prep = stageUnlockBoard(G.lift);
   }
+  { const w = (INSET - 0.12) / (INSET + 0.16); layer.children[0].scale.set(w, 1, w); } // narrow enough for the hole in the frame
   camMove(towerCam(TOWER.height + d.h), 0.55 + dur, smoother);
   SND.whoosh && SND.whoosh();
 }
@@ -5177,26 +5299,31 @@ function updateLift(dt) {
   const landing = !L.landed && L.t >= 0.5 + L.dur;
   if (L.prep && !landing && L.prep.next().done) L.prep = null;
   const top = TOWER.height;
-  if (L.t < 0.5) L.layer.position.set(0, L.y0 + easeOut(L.t / 0.5) * 0.8, 0);
+  if (L.t < 0.5) {
+    L.layer.position.set(0, L.y0 + easeOut(L.t / 0.5) * 0.8, 0);
+    const w = lerp((INSET - 0.12) / (INSET + 0.16), 1, smooth((L.layer.position.y - RAIL_TOP) / 0.3)); L.layer.children[0].scale.set(w, 1, w);
+  }
   else if (!L.landed) {
     const k = clamp((L.t - 0.5) / L.dur), e = smoother(k);
     const P0 = V3(0, L.y0 + 0.8, 0), P2 = V3(0, top + 0.3, TOWER.Z), P1 = V3(0, Math.max(P0.y, P2.y) + 3.4, TOWER.Z * 0.5);
     const a = P0.clone().lerp(P1, e), b = P1.clone().lerp(P2, e); L.layer.position.copy(a.lerp(b, e));
     L.layer.rotation.z = Math.sin(k * Math.PI) * 0.07; L.layer.rotation.x = -Math.sin(k * Math.PI) * 0.05;
-    if (k >= 1) landLayer(L);
+    if (k >= 1) landLayer(L, true);
   } else {
     const k = clamp((L.t - L.landT) / 0.14); L.layer.position.y = L.d.y + 0.3 * (1 - k * k);
-    if (k >= 1 && !L.thud) { L.thud = true; SND.thud && SND.thud(); const w = TOWER.root.localToWorld(V3(0, L.d.y, 0)); for (const sx of [-1, 1]) dustBurst(w.clone().add(V3(sx * 2.2, 0, 2.3)), 4, 0.9); }
+    if (k >= 1 && !L.thud) { L.thud = true; coverTower(L); SND.thud && SND.thud(); const w = TOWER.root.localToWorld(V3(0, L.d.y, 0)); for (const sx of [-1, 1]) dustBurst(w.clone().add(V3(sx * 2.2, 0, 2.3)), 4, 0.9); }
     if (L.t - L.landT > 1.0) finishLift();
   }
 }
-function landLayer(L) {
+function coverTower(L) { // the picture below is covered now: swap it for a light stand-in
+  const T = L.under; if (!T) return; L.under = null;
+  for (const p of T.pieces) disposeModel(p); disposeGroup(T.group); TOWER.root.remove(T.group);
+  T.d.mesh = bakedLayer(T.d); T.d.mesh.position.y = T.d.y; TOWER.root.add(T.d.mesh);
+}
+function landLayer(L, settling) {
   if (L.landed) return;
-  L.landed = true; L.landT = L.t;
-  if (TOWER.top) { // the picture below is covered now: swap it for a light stand-in
-    const T = TOWER.top; for (const p of T.pieces) disposeModel(p); disposeGroup(T.group); TOWER.root.remove(T.group);
-    T.d.mesh = bakedLayer(T.d); T.d.mesh.position.y = T.d.y; TOWER.root.add(T.d.mesh);
-  }
+  L.landed = true; L.landT = L.t; L.under = TOWER.top;
+  if (!settling) coverTower(L); // it still has the last 0.3 to come down: the one below stays as it is until then
   TOWER.root.attach(L.layer); L.layer.rotation.set(0, 0, 0); L.layer.position.set(0, L.d.y + 0.3, 0);
   TOWER.layers.push(L.d); TOWER.height += L.d.h;
   TOWER.top = { group: L.layer, pieces: L.pieces, recs: L.recs, d: L.d };
@@ -5205,7 +5332,7 @@ function landLayer(L) {
 function settleLift() { // restart pressed while the picture is still on its way: put it down at once
   const L = G.lift; if (!L) return;
   if (!L.landed) landLayer(L);
-  L.layer.position.y = L.d.y;
+  coverTower(L); L.layer.position.y = L.d.y;
   finishLift();
 }
 function finishLift() {
@@ -7273,7 +7400,6 @@ function updateGame(dt) {
     return;
   }
   if (G.mode === 'intro') {
-    separation(dt);
     if (G.modeT > G.introCamAt && !G.introCamStarted) { G.introCamStarted = true; camMove(G.camGame, 3.55, smoother); }
     let done = true; for (const p of G.pieces) { if (p.state === 'run') { updateRun(p, dt); done = false; } else if (p.state === 'pant' && p.pantT < 0.9) done = false; }
     if (done && G.introCamStarted && G.camT >= 1) introDone();
@@ -7290,6 +7416,7 @@ function updateGame(dt) {
     if (p.flinch && G.time - p.flinch < 0.35) { const k = (G.time - p.flinch) / 0.35; p.m.body.position.y += Math.sin(k * Math.PI) * 0.16; }
     if (p.isPart) updateDrips(p, dt);
   }
+  if (G.hold?.moved && G.hold.p.state === 'held') rvClearHand(G.hold);
   // Resolve the far hand after both pieces have moved this frame.
   const pulled=G.cut?.fx;
   if(pulled?.kind==='tear'&&pulled.parts&&!pulled.snapped){
@@ -7327,7 +7454,11 @@ const SND = (() => {
   }
   function graph() {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.18;
-    master = ctx.createGain(); master.gain.value = on ? 0.95 : 0; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = on ? 0.95 : 0;
+    // last stop before the speaker: leaves everything under 0.8 alone and rounds off what would be cut flat at 1
+    const half = ctx.createGain(), roof = ctx.createWaveShaper(), shape = new Float32Array(4097); half.gain.value = 0.5;
+    for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); shape[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18)); }
+    roof.curve = shape; master.connect(half); half.connect(roof); roof.connect(ctx.destination);
     bus = ctx.createGain(); bus.gain.value = 1; bus.connect(comp); comp.connect(master);
     const verb = ctx.createConvolver(); verb.buffer = makeIR(1.25, 3.2); const vg = vgain = ctx.createGain(); vg.gain.value = 0.22; verb.connect(vg); vg.connect(comp);
     // inside the steel bin everything rings a little: two short combs off the effects bus, only turned up down there
@@ -7363,11 +7494,15 @@ const SND = (() => {
       delay.connect(gain(feedback)).connect(delay);
       delay.connect(gain(.17)).connect(closed);
     }
+    // Only the bin needs these two branches. While they are joined up they are worked out all the time, heard or not.
+    const B = bus, T = tinIn, M = master; let joined = true;
+    musicRoom.bin = v => { if (v === joined) return; joined = v; if (v) { closed.connect(M); B.connect(T); } else { closed.disconnect(); B.disconnect(T); } };
+    musicRoom.bin(false);
   }
   function init() {
     if (ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-    try { ctx = new AC(); } catch (e) { return false; }
+    try { ctx = new AC({ latencyHint: 'balanced' }); } catch (e) { return false; }
     ctx.addEventListener('statechange', audioStateChanged);
     graph(); return true;
   }
@@ -7513,6 +7648,22 @@ const SND = (() => {
   function panOf(p) { if (!p || !p.m) return 0; const v = p.m.root.getWorldPosition(V3()).project(camera); return clamp(v.x * 0.8, -0.9, 0.9); }
   function binPan() { const v = BIN.root.position.clone().project(camera); return clamp(v.x * 0.8, -0.9, 0.9); }
   function distGain(p) { if (!p || !p.m) return 1; const d = camera.position.distanceTo(p.m.root.getWorldPosition(V3())); return clamp(2.2 / (1 + d * 0.11), 0, 1.3); }
+  // Footsteps: eight of them, made once. Building each step out of nine nodes cost more than the music does.
+  let steps = null, stepsFor = null;
+  async function bakeSteps() {
+    if (stepsFor === ctx) return;
+    const home = stepsFor = ctx, list = [];
+    for (let i = 0; i < 8; i++) {
+      const o = new OfflineAudioContext(1, Math.ceil(home.sampleRate * 0.1), home.sampleRate), save = { ctx, bus, verbIn, VOL }, f = 2300 + i / 7 * 900;
+      ctx = o; bus = o.destination; verbIn = o.createGain(); VOL = MULT.step;
+      try {
+        noise(0, 0.002, 0.03, 0.22, 'bandpass', f, f * 0.8, 2.4, { wet: 0 });
+        tone('sine', f * 0.28, f * 0.2, 0, 0.002, 0.04, 0.12, { wet: 0 });
+      } finally { ({ ctx, bus, verbIn, VOL } = save); }
+      list.push(await o.startRendering());
+    }
+    if (ctx === home) steps = list;
+  }
   function limit(key, max, win) { const t = performance.now(); const a = recent[key]; while (a.length && t - a[0] > win) a.shift(); if (a.length >= max) return false; a.push(t); return true; }
   const ready = () => ctx && on && (ctx.state === 'running' || (window.OfflineAudioContext && ctx instanceof OfflineAudioContext));
   const voice = p => 1 + ((p && p.seed) || 0) % 1 * 0.35 - (p ? (p.cells.length - 5) * 0.03 : 0);
@@ -8019,6 +8170,17 @@ const SND = (() => {
     suspend: suspendAudio, resume: resumeAudio,
     step(p, vol = 1) {
       if (!ready() || !limit('step', 9, 70)) return; const t = now() + Math.random() * 0.012; const g = distGain(p) * vol; if (g < 0.02) return; const pan = panOf(p);
+      if (steps) { // one ready-made sound, through this block's own volume and side
+        let l = p && p.stepLane;
+        if (!l || l.ctx !== ctx) {
+          l = { ctx, g: ctx.createGain(), p: ctx.createStereoPanner ? ctx.createStereoPanner() : null }; if (p) p.stepLane = l;
+          if (l.p) { l.g.connect(l.p); l.p.connect(bus); } else l.g.connect(bus);
+        }
+        l.g.gain.setValueAtTime(g * 1.12, t); if (l.p) l.p.pan.setValueAtTime(pan, t);
+        const s = ctx.createBufferSource(); s.buffer = steps[Math.random() * 8 | 0]; s.playbackRate.value = voice(p); s.connect(l.g); s.start(t);
+        return;
+      }
+      bakeSteps().catch(() => {}); // until they are ready, the old way
       const f = (2300 + Math.random() * 900) * voice(p);
       noise(t, 0.002, 0.03, 0.22 * g, 'bandpass', f, f * 0.8, 2.4, { pan, wet: 0.04 });
       tone('sine', f * 0.28, f * 0.2, t, 0.002, 0.04, 0.12 * g, { pan, wet: 0.03 });
@@ -8376,6 +8538,8 @@ const SND = (() => {
     inside(on) {
       if (!ctx || !musicRoom) return;
       if (on) { warmCalls(); warmBinSounds(); }
+      const room = musicRoom; clearTimeout(room.late);
+      if (on) room.bin(true); else room.late = setTimeout(() => room.bin(false), 1500); // after it has faded out
       const t = now();
       musicRoom.open.gain.setTargetAtTime(on ? 0 : 1, t, .075);
       musicRoom.closed.gain.setTargetAtTime(on ? 1 : 0, t, .075);
@@ -8690,7 +8854,7 @@ function restartLevel() {
 function commitPicture() {
   if (!G.picture) return;
   if (!G.lift) nextLevel();
-  const L = G.lift; landLayer(L); L.layer.position.y = L.d.y; discardCast(L.cast); G.lift = null;
+  const L = G.lift; landLayer(L); coverTower(L); L.layer.position.y = L.d.y; discardCast(L.cast); G.lift = null;
 }
 function deferForFinalDrop(action) {
   const drop = G.dropping?.drop;
@@ -8856,7 +9020,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 /* ---------- 23. boot + loop ---------- */
 // The bin is available to everyone from this level onward, including returning players.
 const BIN_UNLOCK_LEVEL = 20;
-const BIN_SCRIPT = 'bin.js?v=23';
+const BIN_SCRIPT = 'bin.js?v=24';
 const BIN_RETRY_MS = [1500, 4000, 10000];
 let binRequest = null, binRetryTimer = 0, binFailures = 0, binLoadLevel = 0, binTapAfter = 0;
 let binInitStarted = false;
@@ -9100,7 +9264,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='zena-realm/index.html?v=22&via=corner';
+  const destination='utopia.html?v=24&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;

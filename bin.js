@@ -940,8 +940,18 @@ function fillBinStageHeap(R) {
     if (m.face) { m.face.material = faceMat('clouded', false); for (const pu of m.pupils) pu.g.visible = false; }
     for (const l of m.legs) l.visible = false; for (const a of m.arms) a.visible = false; // dead: nothing moves any more
     stageRot(p, 0.85 + r() * 0.15, i + R.T); m.capMat.color.multiplyScalar(0.72); m.sideMat.color.multiplyScalar(0.7);
-    if (crossesLane(m.root.position.x,m.root.position.z,bodyRad(p,s)) || nearDiscard(m.root.position.x,m.root.position.z,bodyRad(p,s))) { disposeModel(p); continue; }
-    BSTAGE.heap.push(p);
+    let x = m.root.position.x, z = m.root.position.z; const rb = bodyRad(p, s), shut = (x, z) => crossesLane(x, z, rb) || nearDiscard(x, z, rb);
+    if (shut(x, z)) { disposeModel(p); continue; }
+    // Dead or not, it takes up room: where it would lie in somebody, look for another place along the wall, cell by cell.
+    p.sc = s; p.heading = m.root.rotation.y; p.dead = true;
+    const lies = () => {
+      p.wp.set(x, m.root.position.y, z); footCells(p);
+      return !shut(x, z) && !SOC.res.some(q => q.m && feetMeet(p, q, 1)) && !SOC.fallen.some(q => q.m && feetMeet(p, q, 1)) && !BSTAGE.heap.some(q => feetMeet(p, q, 0.8));
+    };
+    let ok = lies();
+    for (let t = 0; !ok && t < 80; t++) { const b = Math.PI * (0.9 + 1.2 * r()), d = Rr - 0.4 - r(); x = cx + Math.cos(b) * d; z = cz + Math.sin(b) * d; ok = lies(); }
+    if (!ok) { disposeModel(p); continue; }
+    m.root.position.x = x; m.root.position.z = z; BSTAGE.heap.push(p);
   }
   for (let i = 0; i < 14; i++) { // muck heaped between them, deepest against the wall
     const a = Math.PI * (0.8 + 1.4 * r()), rad = Rr - 0.3 - r() * 0.7, m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2), BSTAGE.moundMat);
@@ -1045,6 +1055,7 @@ function clearPath(p, to, passing=false) {
   for(let i=1;i<=steps;i++) {
     const x=lerp(a.x,to.x,i/steps), z=lerp(a.z,to.z,i/steps);
     if(socKeepOut(x,z,r) || (passing && nearDiscard(x,z,r))) return false;
+    if(BSTAGE.heap.some(q=>{ if(!q.m?.root.visible) return false; const d=Math.hypot(x-q.wp.x,z-q.wp.z); return d<bodyRad(q,q.sc)+r-0.12 && d<Math.hypot(a.x-q.wp.x,a.z-q.wp.z); })) return false; // away from one it already touches is fine
     if(sleeper && Math.hypot(x-sleeper.wp.x,z-sleeper.wp.z)<bodyRad(sleeper,sleeper.sc)+r*.7) return false;
   }
   return true;
@@ -1202,6 +1213,8 @@ function socPopulate(T) {
   const opening=socSpot(r,reserve,{vis:V,minR:1.2,maxR:BSTAGE.R-0.62,
     rad:G.rackScale*1.07+0.16,drop:true,preferLow:true});
   if(opening)homes.push(opening);
+  const dead=BSTAGE.heap.filter(p=>p.m?.root.visible).map(p=>({x:p.wp.x,z:p.wp.z,r:bodyRad(p,p.sc)}));
+  homes.push(...dead);
   const sleeper=seatSleeper(r,T,homes,V,want);
   // Flatten just the muck underneath the cardboard when the floor is rebuilt.
   if(sleeper) for(const m of BSTAGE.mounds) {
@@ -1229,7 +1242,9 @@ function socPopulate(T) {
   const kinds = ['sit', 'sit', 'sit', 'stare', 'sleep', 'sleep', 'rock', 'sit'];
   for (let i = SOC.res.length; i < want; i++) {
     const rec = socRec(r, T, i, 0.3), sc = G.rackScale * (1.05 + r() * 0.3), rad = bodyRad(rec, sc), vis = i < want - 4 ? V : null;
-    const at = (vis ? socSpot(r, homes, { vis, minR: 1.2, maxR: BSTAGE.R - 1.0, rad }) : null) || socSpot(r, homes, { rad }); if (!at) continue;
+    // Well clear of the dead if there is such a place, otherwise close beside them.
+    const seen = { vis, minR: 1.2, maxR: BSTAGE.R - 1.0, rad }, tight = homes.map(o => dead.includes(o) ? { x: o.x, z: o.z, r: o.r * 0.7 } : o);
+    const at = (vis ? socSpot(r, homes, seen) || socSpot(r, tight, seen) : null) || socSpot(r, homes, { rad }) || socSpot(r, tight, { rad }); if (!at) continue;
     const p = socModel(rec); if (!p) continue;
     if(socKeepOut(at.x,at.z,bodyRad(p,sc))){disposeModel(p);continue;}
     socAdd(p, at, kinds[(r() * kinds.length) | 0]); p.sc = sc; homes.push(at);
@@ -1510,10 +1525,15 @@ function animateFallen(p, dt) {
 }
 // whoever is near goes over to look, then drifts back
 function socNotice(f) {
+  const taken = [];
   for (const q of SOC.res) {
     const R = q.res; if (R.kind === 'sleep' || R.go || !q.m) continue;
     const dx = q.wp.x - f.wp.x, dz = q.wp.z - f.wp.z, d = Math.hypot(dx, dz); if (d > 3.4 || d < 0.6) continue;
-    const to = V3(f.wp.x + dx / d * 0.75, 0, f.wp.z + dz / d * 0.75); if (socKeepOut(to.x, to.z, 0.15)) continue;
+    const reach = bodyRad(q, q.sc) + bodyRad(f, f.sc) + 0.05; if (d < reach) continue; // near enough to see already
+      const to = V3(f.wp.x + dx / d * reach, 0, f.wp.z + dz / d * reach); if (socKeepOut(to.x, to.z, 0.15)) continue;
+      to.r = bodyRad(q, q.sc); const there = o => Math.hypot(o.wp.x - to.x, o.wp.z - to.z) < bodyRad(o, o.sc) + to.r;
+      if (taken.some(o => Math.hypot(o.x - to.x, o.z - to.z) < o.r + to.r) || SOC.res.some(o => o !== q && there(o)) || BSTAGE.heap.some(o => o.m?.root.visible && there(o))) continue;
+      taken.push(to);
     const delay = rand(0.05, 0.4);
     R.watchPos = f.m.root.position; R.watchUntil = G.time + 4;
     if(!clearPath(q,to))continue;
@@ -1540,11 +1560,19 @@ function footCells(p) {
   for (const [x, z] of p.cells) { const lx = (x + 0.5 - p.w / 2) * sc, lz = (z + 0.5 - p.h / 2) * sc * flip; o.push(p.wp.x + lx * c + lz * s, p.wp.z - lx * s + lz * c); }
   p._fr = sc * 0.7; p._sr = 0.5 * Math.hypot(p.w, p.h) * sc + p._fr;
 }
+// Do these two meet, cell by cell? (footCells(a) has just been worked out)
+function feetMeet(a, b, k) {
+  if (Math.hypot(b.wp.x - a.wp.x, b.wp.z - a.wp.z) > a._sr + 0.5 * Math.hypot(b.w, b.h) * (b.sc || G.rackScale) * 1.6) return false;
+  footCells(b); const A = a._fc, B = b._fc, rr = (a._fr + b._fr) * k;
+  for (let i = 0; i < A.length; i += 2) for (let j = 0; j < B.length; j += 2) if (Math.hypot(B[j] - A[i], B[j + 1] - A[i + 1]) < rr) return true;
+  return false;
+}
 function binSeparate() {
-  const all = [], rank = p => p.state === 'trudge' ? 2 : p.state === 'rack' ? -1 : (p.res && p.res.go) ? 1 : 0.5; // -1: settled in its spot, never shoved
+  const all = [], rank = p => p.dead ? -1 : p.state === 'trudge' ? 2 : p.state === 'rack' ? -1 : (p.res && p.res.go) ? 1 : 0.5; // -1: settled in its spot, never shoved
   for (const p of G.pieces) if (p.m && !p.pos && (p.state === 'trudge' || p.state === 'rack')) all.push(p);
   for (const p of SOC.res) if (p.m) all.push(p);
-  for (const p of SOC.fallen) if (p.m && p.fall && (p.fall.phase === 'lie' || p.fall.phase === 'land') && p.wp.y < 0.3) all.push(p);
+  for (const p of SOC.fallen) if (p.m && p.fall && (p.fall.phase === 'lie' || p.fall.phase === 'settle' || p.fall.phase === 'land') && p.wp.y < 0.3) all.push(p);
+  for (const p of BSTAGE.heap) if (p.m?.root.visible) all.push(p);
   for (const a of all) footCells(a);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j], am = rank(a), bm = rank(b), oneRack = (am === -1) !== (bm === -1);
@@ -1570,15 +1598,17 @@ function binSeparate() {
     if (oneRack && Math.max(am, bm) <= 0.5) k = 0.25; // one lying where a waiting block now sits is nudged off it, not flung
     const push=pen*k;
     const shift=(p,step)=>{
-      if(!step) return;
+      if(!step) return 0;
       const side=p.res || p.fall;
       const lim=side ? Math.min(Math.abs(step),0.024)*Math.sign(step) : step;
       const x=p.wp.x+nx*lim,z=p.wp.z+nz*lim;
-      if(side && !p.res?.leaving && socKeepOut(x,z,bodyRad(p,p.sc))) return;
+      if(side && !p.res?.leaving && (socKeepOut(x,z,bodyRad(p,p.sc)) || Math.hypot(x-BSTAGE.c.x,z-BSTAGE.c.z)>BSTAGE.R-0.35)) return step;
       p.wp.x=x;p.wp.z=z;
       if(p.res && !p.res.go && SOC.spat?.a!==p && SOC.spat?.b!==p) p.res.home.copy(p.wp);
+      return 0;
     };
-    shift(a,-push*sa);shift(b,push*sb);
+    const la=shift(a,-push*sa), lb=shift(b,push*sb);
+    if(la && bm!==-1) shift(b,-la); if(lb && am!==-1) shift(a,-lb);
   }
 }
 function socUpdate(dt) {
