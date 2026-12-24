@@ -2303,12 +2303,34 @@ function nearLiveBox(o, g) { // the bounds of what is drawn this frame, in the o
   }
   return nearBox;
 }
+// The bin's round wall and its rim come right up to the camera, but looking down into it only their far side can be in view.
+// How near that is, taken where the edges of the view meet them (-1: neither of these, measure it like everything else).
+function pitNear(o, g, m, h, drop) {
+  const q = g.parameters, wall = g.type === 'CylinderGeometry' && q.radiusTop === 1 && o.material.side === THREE.BackSide;
+  if (!wall && !(g.type === 'TorusGeometry' && q.radius === 1 && q.arc === Math.PI)) return -1;
+  const e = camera.matrixWorld.elements, t = Math.tan(camera.fov * Math.PI / 360), tx = t * camera.aspect;
+  const R = Math.hypot(m[0], m[1], m[2]), cx = e[12] - m[12], cz = e[14] - m[14], C = cx * cx + cz * cz - R * R, over = h - m[13];
+  if (!wall && over < 0) return Infinity; // the rim is higher than the camera
+  let d = Infinity;
+  for (let i = 0; i < 27; i++) { // along the upper edge of the view, then down both sides
+    const k = (i % 9) / 4 - 1, X = tx * (i < 9 ? k : i < 18 ? -1 : 1), Y = t * (i < 9 ? 1 : k);
+    const dx = e[0] * X + e[4] * Y - e[8], dy = e[1] * X + e[5] * Y - e[9], dz = e[2] * X + e[6] * Y - e[10], A = dx * dx + dz * dz, B = cx * dx + cz * dz;
+    const s = (Math.sqrt(Math.max(0, B * B - A * C)) - B) / A; // where this ray leaves the round of the wall, or passes closest to it
+    if (s <= 0) continue;
+    if (wall) { if (h + dy * s > -0.2) d = Math.min(d, s); }
+    else if (-dy * s <= over + 0.4) return Math.max(0, (over - 0.4) / drop); // it gets there before sinking to the rim: the rim is in view
+  }
+  return d;
+}
 function fitNear() {
   camera.near = 0.1; camera.updateProjectionMatrix();
   const v = camera.matrixWorldInverse.elements, h = camera.position.y;
   const fy = -camera.matrixWorld.elements[9], t = Math.tan(camera.fov * Math.PI / 360);
   const drop = -fy + t * Math.sqrt(Math.max(0, 1 - fy * fy)); // how far the lower edge of the view sinks per unit of depth
   const under = top => drop > 0.05 && top < h - 0.3 ? (h - top) / drop : 0; // the nearest depth of anything below a height
+  const flat = Math.sqrt(Math.max(0, 1 - fy * fy)), reach = flat + t * Math.abs(fy); // how far ahead over the ground a unit of depth can carry
+  const ax = flat > 0.05 ? -camera.matrixWorld.elements[8] / flat : 0, az = flat > 0.05 ? -camera.matrixWorld.elements[10] / flat : 0;
+  const rise = fy + t * flat; // how far the upper edge of the view climbs per unit of depth
   let d = Infinity;
   scene.traverseVisible(o => {
     if (d <= 0.125 || o === sky || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
@@ -2316,18 +2338,20 @@ function fitNear() {
     const m = o.matrixWorld.elements; // depth of a point of the object: -(view z row · model) · (x, y, z, 1)
     const a0 = v[2] * m[0] + v[6] * m[1] + v[10] * m[2], a1 = v[2] * m[4] + v[6] * m[5] + v[10] * m[6];
     const a2 = v[2] * m[8] + v[6] * m[9] + v[10] * m[10], a3 = v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14];
-    if (o.isSprite) { if (-a3 > 0) d = Math.min(d, -a3); return; }
+    if (o.isSprite) { if (-a3 > 0 && o.material.opacity > 0) d = Math.min(d, -a3); return; } // the glow over the bin is there but unlit most of the time
+    if (rise < 0 && o.isMesh && g.parameters) { const pit = pitNear(o, g, m, h, drop); if (pit >= 0) { d = Math.min(d, pit); return; } }
     let b;
     if (o.isInstancedMesh || !o.frustumCulled) b = nearLiveBox(o, g);
     else { if (!g.boundingBox) g.computeBoundingBox(); b = g.boundingBox; }
     if (b.isEmpty()) return;
-    let near = Infinity, top = -Infinity;
+    let near = Infinity, top = -Infinity, front = Infinity;
     for (let i = 0; i < 8; i++) {
       const x = i & 1 ? b.max.x : b.min.x, y = i & 2 ? b.max.y : b.min.y, z = i & 4 ? b.max.z : b.min.z;
       near = Math.min(near, -(a0 * x + a1 * y + a2 * z + a3)); top = Math.max(top, m[1] * x + m[5] * y + m[9] * z + m[13]);
+      front = Math.min(front, (m[0] * x + m[4] * y + m[8] * z + m[12] - camera.position.x) * ax + (m[2] * x + m[6] * y + m[10] * z + m[14] - camera.position.z) * az);
     }
+    near = Math.max(near, under(top), front / reach); // whatever shows of it can be no nearer than any of these
     if (near > 0) d = Math.min(d, near);
-    else if (top < h - 0.3) d = Math.min(d, under(top));
     else if (o.material && o.material.side === THREE.BackSide && !o.isInstancedMesh) {
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { const z = -(a0 * p.getX(i) + a1 * p.getY(i) + a2 * p.getZ(i) + a3); if (z > 0) d = Math.min(d, z); }
