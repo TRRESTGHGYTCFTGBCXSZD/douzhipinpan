@@ -378,15 +378,7 @@ body #count small,body #saved small{color:var(--worldMuted)}
 </header>
 <div class="worldLabel" id="worldArrival" role="status" aria-live="polite"><svg class="" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#markSky" xlink:href="#markSky"/></svg><span><span class="place"><span data-i18n="world.zenarealm"></span> · </span><span id="arrivalLevel"></span></span></div>
 <div id="fade"></div><button id="skipKiln" type="button" hidden data-i18n="bin.skip">건너뛰기</button>
-<a id="arcadeFace" href="https://aaffffffffff123-lang.github.io/arcade/" target="_top" data-i18n-aria-label="arcade" aria-label="혐규오락실">
-  <svg viewBox="0 0 48 48" aria-hidden="true">
-    <path d="M24.00 2.84 C27.19 2.93 30.48 3.49 33.44 4.70 C36.39 5.91 39.79 7.65 41.72 10.08 C43.64 12.51 44.41 16.18 44.97 19.28 C45.53 22.39 45.73 25.72 45.08 28.74 C44.42 31.76 43.07 35.11 41.06 37.40 C39.05 39.69 35.87 41.15 33.03 42.47 C30.19 43.79 27.09 45.14 24.00 45.31 C20.91 45.47 17.40 44.72 14.49 43.46 C11.58 42.19 8.30 40.21 6.54 37.72 C4.78 35.22 4.45 31.57 3.93 28.51 C3.41 25.45 2.76 22.23 3.42 19.37 C4.08 16.52 6.10 13.90 7.91 11.36 C9.72 8.82 11.61 5.56 14.29 4.14 C16.97 2.72 20.81 2.75 24.00 2.84 Z" fill="#221D1F"/>
-    <g stroke="#EFF1EC" stroke-width="2.2" stroke-linecap="round" fill="none">
-      <path d="M13.2 8.4V17.9"/><path d="M20.4 6.2V16.6"/><path d="M27.6 6.2V16.6"/><path d="M34.6 8.8V18.3"/>
-    </g>
-    <g fill="#EFF1EC"><ellipse cx="18.1" cy="25.2" rx="2" ry="2.3"/><ellipse cx="29.9" cy="25.2" rx="2" ry="2.3"/></g>
-    <path d="M19.9 32.3a4.6 4.6 0 0 0 8.2 0" fill="none" stroke="#EFF1EC" stroke-width="2.3" stroke-linecap="round"/>
-  </svg>
+<a id="arcadeFace" href="https://aaffffffffff123-lang.github.io/arcade/" target="_top" data-i18n-aria-label="arcade" aria-label="혐규오락실"></a>
 <footer>
   <span id="hint" role="status"></span>
   <div class="tools">
@@ -395,8 +387,7 @@ body #count small,body #saved small{color:var(--worldMuted)}
     <span id="count"></span>
     <span id="saved" hidden data-i18n-title="rescue.saved"><span id="savedLbl" data-i18n="rescue.saved"></span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6.4" height="6.4" rx="1"/><rect x="1" y="8.6" width="6.4" height="6.4" rx="1"/><rect x="8.6" y="8.6" width="6.4" height="6.4" rx="1"/></svg> <span id="savedNum"></span> <small id="savedGoal"></small></span>
   </div>
-</footer>
-</a></section>
+</footer></section>
 </main>
 <div class="dialog" id="pauseDlg" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseLocation"><div class="card">
   <div class="worldCap">
@@ -14648,7 +14639,6 @@ function rvSoftware(canvas){
   function setSize(w,h){
     const scale=Math.min(dpr,Math.sqrt(545000/(w*h)),1.5);
     canvas.width=W=Math.max(1,Math.round(w*scale));canvas.height=H=Math.max(1,Math.round(h*scale));
-    gui.width=W=Math.max(1,Math.round(w*scale));gui.height=H=Math.max(1,Math.round(h*scale));
     im=ctx.createImageData(W,H);pixel=im.data;depth=new Float32Array(W*H);
   }
   let baseImage,baseDepth,lastPose;
@@ -22351,7 +22341,7 @@ $('#helpBtn').addEventListener('click', () => {
 
 });
 $('#cutBtn').addEventListener('click', () => {
-  SND.unlock();rvTool();
+  SND.unlock();enterCutMode();
 
 
 
@@ -22590,8 +22580,8 @@ document.addEventListener('dblclick', e => e.preventDefault());
 
 // background: stop sound and pause
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { SND.suspend(); if (G.mode !== 'title') pauseGame(); }
-  else { if (lost) setTimeout(() => { if (lost) showReload(); }, 1500); }
+  //if (document.hidden) { SND.suspend(); if (G.mode !== 'title') pauseGame(); }
+  //else { if (lost) setTimeout(() => { if (lost) showReload(); }, 1500); }
 });
 
 // WebGL context loss
@@ -26413,11 +26403,37 @@ function tick(dt) {
   updateCam(dt);
   if (sayTimer > 0) { sayTimer -= dt; if (sayTimer <= 0) say(); }
 }
-function drawGUI(){
-	var ctx = gui.getContext("2d");
-	ctx.fillStyle = "rgb(200,0,0)";
-	ctx.fillRect(10, 10, 50, 50);
+const zenagui = new Image();
+zenagui.src = "data:image/png;base64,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"
+const offscreencanvas = document.createElement('canvas');
+const offscreenctx = offscreencanvas.getContext('2d');
+function CV1000Moasic(ctx,x,y,source,moasicsize){
+	const w = source.width, h = source.height;
+	if (offscreencanvas.width !== w || offscreencanvas.height !== h) {
+		offscreencanvas.width = w;
+		offscreencanvas.height = h;
+	} else {
+		offscreenctx.clearRect(0, 0, w, h);
+	}
+	let strip = 0;
+	for (strip = 0; strip < w; strip++) {
+		offscreenctx.drawImage(source,strip-strip%moasicsize,0,1,h,strip,0,1,h);
+	}
+	for (strip = 0; strip < h; strip++) {
+		ctx.drawImage(offscreencanvas,0,strip-strip%moasicsize,w,1,x,y+strip,w,1);
+	}
 }
+function drawGUI(){
+	const width = window.innerWidth;
+	const height = window.innerHeight;
+	gui.width = Math.round(width);
+	gui.height = Math.round(height);
+	var ctx = gui.getContext("2d");
+	ctx.clearRect(0, 0, gui.width, gui.height);
+	ctx.drawImage(zenagui, 0, 0);
+	CV1000Moasic(ctx,80,80,zenagui,16)
+}
+
 function frame(now) {
   if(paperParked)return;
   paperFrame=requestAnimationFrame(frame);
@@ -26484,7 +26500,7 @@ const paperSession=viaPaper ? {
     paperFrame=requestAnimationFrame(frame);
     SND.unlock();
     if(!paperStarted){paperStarted=true;SND.music.start();}
-    if(document.hidden)pauseGame();
+    //if(document.hidden)pauseGame();
   }
 } : null;
 
