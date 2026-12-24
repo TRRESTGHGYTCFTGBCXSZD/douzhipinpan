@@ -9009,12 +9009,18 @@ async function loadBinScript() {
   // the transfer (including a stalled body) before allowing another request.
   if (location.protocol !== 'file:') {
     const request = binRequest = new AbortController();
-    const timeout = setTimeout(() => request.abort(), 20000);
+    // On a slow line the file can need more than 20 seconds. Give up only when nothing has arrived for that long.
+    let timeout = 0;
+    const moving = () => { clearTimeout(timeout); timeout = setTimeout(() => request.abort(), 20000); };
+    moving();
     try {
       const response = await fetch(BIN_SCRIPT, { signal: request.signal, mode: 'same-origin',
         cache: binFailures ? 'reload' : 'default' });
       if (!response.ok) throw new Error('bin.js HTTP ' + response.status);
-      const source = await response.blob();
+      const parts = [], reader = response.body?.getReader?.();
+      if (reader) for (let part; !(part = await reader.read()).done;) { moving(); parts.push(part.value); }
+      else parts.push(await response.arrayBuffer());
+      const source = new Blob(parts, { type: response.headers.get('Content-Type') || '' });
       if (!/^(application|text)\/(x-)?(java|ecma)script\b/i.test(source.type)) throw new Error('Expected bin.js');
       url = URL.createObjectURL(source);
     } finally {
@@ -9218,7 +9224,7 @@ const PaperDoor = (() => {
     const asking=inviting && visible && !aside && !finger && !G.guide && G.time>=liftAt+.45;
     if(ask.hidden===asking)ask.hidden=!asking;
     if(!visible){ if(!fold.hidden)fold.hidden=true; return; }
-    if(fold.hidden){fold.hidden=false;hintPage();}
+    if(fold.hidden)fold.hidden=false;
     if(liftAt && !tipTime){
       tipTime=G.time;
       fold.classList.add('arrive'); SND.paper();
@@ -9242,13 +9248,45 @@ const PaperDoor = (() => {
   }
   // Leave the current board on screen until the next board has actually drawn.
   const destination='utopia.html?v=24&via=corner';
-  let hinted=false, turning=null, hush=0;
-  function hintPage(){
-    if(hinted || navigator.connection?.saveData)return;
-    hinted=true;
-    const link=document.createElement('link');
-    link.rel='prefetch';link.href=destination;link.as='document';link.referrerPolicy='no-referrer';
-    document.head.append(link);
+  let turning=null, hush=0;
+  // On a slow line the page needs longer than the 20 seconds a turn may take. When a turn gives up, the
+  // board comes back but the frame stays, unseen and parked, and goes on arriving; the corner lifts again
+  // once it is here. A frame whose download broke off is replaced and starts over. (Chrome keeps pages for
+  // frames apart from prefetched ones, so a prefetch here only downloaded the page a second time.)
+  let arrived=false, missed=false, broken=0;
+  function bring(){
+    const frame=film=document.createElement('iframe');
+    arrived=false;
+    frame.title='Block Puzzle UTOPIA';frame.allow='autoplay';frame.referrerPolicy='no-referrer';
+    frame.src=destination;
+    frame.addEventListener('load',()=>{
+      if(film!==frame)return;
+      let booting=null;
+      try{booting=frame.contentWindow.utopiaReady}catch{} // the browser's own error page has none
+      if(!booting){dropped(frame);return;}
+      arrived=true;broken=0;
+      if(inside){connected(frame);return;}
+      booting.then(()=>{
+        if(film!==frame || inside)return;
+        world.hidden=true;
+        if(missed){missed=false;bigUntil=G.time+3.1;}
+      },()=>{if(film===frame && !inside)discard();});
+    });
+    frame.addEventListener('error',()=>dropped(frame));
+    world.append(frame);
+  }
+  function discard(){film?.remove();film=null;arrived=missed=false;}
+  function dropped(frame){
+    if(film!==frame)return;
+    const wanted=inside||missed;
+    film=null;frame.remove();
+    if(wanted && ++broken<=8)setTimeout(()=>{if(!film && (inside||missed) && !closing)bring();},Math.min(8000,1000*broken));
+  }
+  function giveUp(){
+    if(!inside || closing)return;
+    clearTimeout(wait);clearTimeout(hush);
+    missed=true;restore(true);
+    world.hidden=false; // still transparent; a frame inside display:none would start up at size zero
   }
   function turn(open,done){
     const id=++stepId;
@@ -9310,14 +9348,14 @@ const PaperDoor = (() => {
       child.paper.park();
       if(child.SND.on!==SND.on){SND.toggle();soundUI();}
       syncLanguage(film.contentDocument,document);
-    } else if(film){film.remove();film=null;}
+    } else discard();
     if(world.classList.contains('showing'))turn(false,()=>restore(false));
     else restore(false);
   }
   function failed(frame){
     if(film!==frame || closing)return;
     clearTimeout(wait);clearTimeout(hush);
-    film=null;frame.remove();
+    discard();
     if(inside)restore(true);
   }
   async function connected(frame){
@@ -9370,14 +9408,9 @@ const PaperDoor = (() => {
     fold.classList.remove('arrive','invite');fold.classList.add('open','pulling');
     SND.paper();hush=setTimeout(()=>SND.suspend(),335);
     world.inert=true;world.hidden=false;
-    if(film){connected(film);return;}
-    const frame=film=document.createElement('iframe');
-    frame.title='Block Puzzle UTOPIA';frame.allow='autoplay';frame.referrerPolicy='no-referrer';
-    frame.src=destination;
-    frame.addEventListener('load',()=>connected(frame));
-    frame.addEventListener('error',()=>failed(frame));
-    wait=setTimeout(()=>failed(frame),20000);
-    world.append(frame);
+    if(film && arrived){connected(film);return;}
+    wait=setTimeout(giveUp,20000);
+    if(!film){broken=0;bring();}
   }
   window.addEventListener('resize',()=>{gaze=null});
   fold.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')bigUntil=G.time+3});
