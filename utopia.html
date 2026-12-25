@@ -164,6 +164,10 @@
   setInterval(function () { if (!webgl) look(); }, 2500); // 아이폰은 2D 게임에 GPU가 다시 켜졌다고 알려 주지 않는다
   window.__pictures = { heal: heal, flush: flush, pixels: pixels, list: function () { return all.map(function (r) { return r.deref(); }).filter(Boolean); } };
 })();</script>
+<script>/* 한국에는 게임을 제공하지 않습니다. 내용은 /arcade/region.js 에 있습니다. */
+(function(){var k=/[?&](me|region)=/.test(location.search);
+try{k=k||/^(Asia\/Seoul|ROK)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)||/^KR/.test(localStorage.getItem('hg-country'))}catch(e){}
+document.write('<script src="/arcade/region.js"'+(k?'':' async')+'><\/script>')})();</script>
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="only light">
@@ -16499,7 +16503,13 @@ const PUD_TEX = canvasTex(128, 128, (c) => { // a flat glossy pool: even colour,
   c.fillStyle = g; c.beginPath(); c.arc(64, 64, 62, 0, TAU); c.fill();
   const h = c.createRadialGradient(46, 44, 1, 46, 44, 18); h.addColorStop(0, 'rgba(255,255,255,.95)'); h.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = h; c.beginPath(); c.ellipse(46, 44, 20, 12, -0.6, 0, TAU); c.fill();
 });
-function juiceColor(ci) { return fleshColors(ci).juice; }
+function juiceColor(ci) { return window.HG_MILD ? mildJuice(ci) : fleshColors(ci).juice; }
+// 한국판: 흙에 번진 자국이 핏자국처럼 보이지 않게 블록 색 그대로 쓴다. 빨강은 주황, 자주는 분홍 쪽으로 조금 옮긴다
+function mildJuice(ci) {
+  const m = mildJuice.m || (mildJuice.m = new Map()); if (m.has(ci)) return m.get(ci);
+  const c = new THREE.Color(PALETTE[ci]), h = {}; c.getHSL(h); let d = h.h * 360; if (d < 22) d = 28; else if (d > 326) d = 316;
+  c.setHSL(d / 360, h.s * 0.9, Math.min(0.62, h.l * 0.98)); m.set(ci, c); return c;
+}
 function juiceSurf(x, z) { // where a drop comes to rest: the play area, the wooden frame around it, or the floor
   if (G.rescue?.phase === 'rise') return 0; // the bin tray has left the floor
   const m = Math.max(Math.abs(x), Math.abs(z));
