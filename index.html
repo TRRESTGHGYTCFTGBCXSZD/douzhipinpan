@@ -3722,68 +3722,6 @@ function startHoldVisual(p) {
   } else { remembers(p);setMood(p, 'scared'); SND.whimper && SND.whimper(p); }
   if (G.guide && G.guide.p !== p) hideGuide();
 }
-function rvHigh(q){
-  const m=q.m.slab,g=m.geometry;
-  if(!g.boundingBox)g.computeBoundingBox();
-  m.updateWorldMatrix(true,false);
-  const e=m.matrixWorld.elements,{min:a,max:b}=g.boundingBox;
-  let top=e[13]+Math.max(e[1]*a.x,e[1]*b.x)+Math.max(e[5]*a.y,e[5]*b.y)+Math.max(e[9]*a.z,e[9]*b.z);
-  // Raised arms can reach higher than the face on the shorter pieces.
-  for(const arm of q.m.arms)if(arm.visible){
-    const p=arm.position;
-    top=Math.max(top,e[13]+e[1]*p.x+e[5]*p.y+e[9]*p.z+.73*q.sc);
-  }
-  return top;
-}
-function rvTravelY(p,sc,flight=false){
-  let y=.42;
-  for(const q of G.pieces){
-    if(q===p||!q.m||!q.m.root.visible||q.discarded)continue;
-    if(q.state!=='board'&&q.state!=='rack'&&q.state!=='pant'&&q.state!=='tween')continue;
-    let high=rvHigh(q);
-    if(flight){
-      // Leave room for a neighbour to jump while a tap or undo is in flight.
-      const rise=q.state==='board'?.24:.68;
-      high=Math.max(high,(q.state==='board'?BOARD.surf:0)+q.sc*(rise+Math.max(q.m.slab.geometry.boundingBox.max.y*1.04,1.37)));
-    }
-    y=Math.max(y,high);
-  }
-  return y+.085+sc*(.37+.034*(p.w+p.h));
-}
-function rvClearHand(h){
-  // Use the same camera rays for the grip and footprint at every height.
-  // The rendered block moves toward the eye, so neither hand nor snap cell
-  // jumps when another block raises its head or when passing the bin.
-  const p=h.p,root=p.m.root,eye=camera.position;
-  // A quick swing tips it: lift it by as much as its lowest corner drops.
-  const r=p.m.body.rotation, dip=.5*p.sc*(Math.abs(Math.sin(r.z))*p.w+Math.abs(Math.sin(r.x))*p.h);
-  const y0=h.base, y=Math.max(y0,h.rim,rvTravelY(p,p.sc)+Math.max(0,dip-.034*p.sc*(p.w+p.h)));
-  const k=clamp((eye.y-y)/Math.max(.01,eye.y-y0),.1,1);
-  root.position.set(lerp(eye.x,p.wp.x,k),y,lerp(eye.z,p.wp.z,k));
-  root.scale.setScalar(k*p.sc);
-}
-function rvFly(p,to,toScale,dur,opt){
-  const from=p.m.root.position.clone(),end=to.clone(),sc=Math.max(p.sc,toScale);
-  if(opt.toBoard)end.y=BOARD.surf;
-  const reach=carryRadius(p,sc);
-  let sky=Math.max(from.y,end.y,rvTravelY(p,sc,true));
-  if(binPathGap(from,end,reach)<0)sky=Math.max(sky,carryHeight(sc,reach));
-  const up=clamp((sky-from.y)/sky)*.235;
-  p.tw={from,to:end,s0:p.m.root.scale.x,s1:toScale,t:0,dur,sky,up,
-    lift:0,toBoard:opt.toBoard,done:opt.done,arms:opt.arms};
-  p.state='tween';
-}
-function rvFlyStep(p,tw,k){
-  // Travel horizontally only while clear, then settle vertically into the slot.
-  const e=smooth((k-tw.up)/(.72-tw.up));
-  p.sc=lerp(tw.s0,tw.s1,e);
-  p.wp.lerpVectors(tw.from,tw.to,e);
-  p.wp.y=k<tw.up?lerp(tw.from.y,tw.sky,smooth(k/tw.up)):lerp(tw.sky,tw.to.y,smooth((k-.72)/.28));
-  if(k>=1){
-    if(tw.toBoard)p.wp.y=0;
-    p.tw=null;tw.done?.();
-  }
-}
 function dragTo(cx, cy) {
   const h = G.hold; const p = h.p; h.lastX = cx; h.lastY = cy;
   const dist = Math.hypot(cx - h.sx, cy - h.sy);
@@ -3815,9 +3753,9 @@ function dragTo(cx, cy) {
     low.lerp(high, rise);
   }
   const wx = low.x, wz = low.z;
-  h.base = lerp(yG - TOP * sc, hoverY, rise); h.rim = 0;
-  p.sc = sc; p.wp.set(wx, h.base - heldLift, wz);
-  rvClearHand(h);
+  p.sc = sc; p.wp.set(wx, rise * (hoverY - heldLift), wz);
+  p.m.root.position.set(wx, p.wp.y + heldLift, wz);
+  p.m.root.scale.setScalar(sc);
   const x = (wx - p.w / 2 * sc) / cs + n / 2, y = (wz - p.h / 2 * sc) / cs + n / 2;
   h.cand = h.overBoard ? localDrop(p, x, y, h.cand) : null;
   const raw = h.overBoard ? { x: Math.round(x), y: Math.round(y) } : null;
@@ -3872,7 +3810,6 @@ function tapPlace(p, cx, cy) {
   putDown(p, pos, h, true);
 }
 function flyTo(p, to, toScale, dur, opt = {}) {
-  if (G.mode === 'play' && !G.cut && (p.state === 'held' || p.state === 'board' || p.state === 'rack' || p.state === 'tween')) { rvFly(p, to, toScale, dur, opt); return; }
   const from = p.wp.clone(); if (p.state === 'held' && !opt.toBoard) from.y += 0.5; // keep the height it had in the hand (tweens to the board carry their own lift)
   let carryY = 0;
   if (p.state === 'held') {
@@ -3883,11 +3820,10 @@ function flyTo(p, to, toScale, dur, opt = {}) {
     }
   }
   p.state = 'tween';
-  p.tw = { from, to: to.clone(), s0: p.sc, s1: toScale, t: -(opt.wait || 0), dur, carryY, arc: opt.arc ?? 0.6, lift: 0, done: opt.done, toBoard: opt.toBoard, arms: opt.arms };
+  p.tw = { from, to: to.clone(), s0: p.sc, s1: toScale, t: 0, dur, carryY, arc: opt.arc ?? 0.6, lift: 0, done: opt.done, toBoard: opt.toBoard, arms: opt.arms };
 }
 function updateTween(p, dt) {
   const tw = p.tw; tw.t += dt; const k = clamp(tw.t / tw.dur), e = smooth(k);
-  if (tw.sky) { rvFlyStep(p, tw, k); return; }
   p.sc = lerp(tw.s0, tw.s1, e);
   if (tw.carryY) {
     // A cancelled or missed drop must clear the wall on the way home, too.
@@ -4819,18 +4755,8 @@ function finishCut(F) {
   F.done = true; removeStrands(); splitEnd(F); if (SCI) SCI.visible = false;
   for (const q of F.parts) { q.fxArms = null; q.grip = null; }
   computeLayout(false);
-  // The halves must not cross on the way back: keep whichever order in the rack makes for the shorter flights,
-  // then let the one nearest the rack leave first, the next a moment later and higher.
-  const [ha, hb] = F.parts;
-  if (hb) {
-    const way = () => ha.wp.distanceToSquared(ha.spot) + hb.wp.distanceToSquared(hb.spot);
-    const trade = () => { const o = G.rackOrder, i = o.indexOf(ha), j = o.indexOf(hb); o[i] = hb; o[j] = ha; computeLayout(false); };
-    const now = way(); trade(); if (way() > now - 0.01) trade();
-  }
-  const go = V3(); for (const q of F.parts) go.add(q.spot).sub(q.wp); go.y = 0;
-  const line = F.parts.slice().sort((a, b) => b.wp.dot(go) - a.wp.dot(go));
   for (const q of G.pieces) {
-    if (F.parts.includes(q)) { const qq = q, nth = line.indexOf(q); flyTo(q, q.spot, G.rackScale, 0.55, { arc: 0.7 + 0.8 * nth, wait: 0.2 * nth, done: () => { qq.state = 'rack'; setMood(qq, 'hurt'); if (qq.hasFace) setMood(qq, 'pain', 1.6); } }); }
+    if (F.parts.includes(q)) { const qq = q; flyTo(q, q.spot, G.rackScale, 0.55, { arc: 0.9, done: () => { qq.state = 'rack'; setMood(qq, 'hurt'); if (qq.hasFace) setMood(qq, 'pain', 1.6); } }); }
     else if (q.state === 'rack') { const qq = q; flyTo(q, q.spot, G.rackScale, 0.45, { arc: 0.25, done: () => { qq.state = 'rack'; setMood(qq, baseRackMood(qq)); } }); }
   }
   camMove(G.camGame, 0.85, smoother);
@@ -5176,7 +5102,7 @@ function updateRestartSweep(dt) {
   for (const [i, e] of sweep.entries.entries()) {
     const p = e.p;
     if (p.discarded) continue;
-    const u = clamp((t - 0.78 - 0.17 * i) / 1.32);
+    const u = clamp((t - 0.78 - 0.58 * i / Math.max(1, sweep.entries.length - 1)) / 1.32);
     const root = p.m.root, aware = !e.onBoard || sweep.tipped;
     if (p.hasFace) {
       setMood(p, aware ? (u > 0.52 ? 'fall' : 'shock') : boardMood(p));
@@ -5188,7 +5114,7 @@ function updateRestartSweep(dt) {
     if (e.onBoard) root.position.applyQuaternion(BOARD.group.quaternion).add(BOARD.group.position);
     const rise = easeOut(u / 0.44), cross = smooth((u - 0.44) / 0.26), fall = easeIn((u - 0.70) / 0.30);
     let landed;
-    let y = e.entryY + 0.25 * Math.sin(Math.PI * clamp(u / 0.70)) + (i % 3) * 0.55 * (1 - smooth((u - 0.5) / 0.2));
+    let y = e.entryY + 0.25 * Math.sin(Math.PI * clamp(u / 0.70));
     if (fall > 0) {
       const landing = binLanding(p, e.k, e.pose, e.pts);
       y = lerp(e.entryY, landing.y, fall);
@@ -5294,7 +5220,6 @@ function nextLevel(which) {
   if ((G.replay ? G.frontier : G.level + 1) === BIN_UNLOCK_LEVEL) {
     G.lift.prep = stageUnlockBoard(G.lift);
   }
-  { const w = (INSET - 0.12) / (INSET + 0.16); layer.children[0].scale.set(w, 1, w); } // narrow enough for the hole in the frame
   camMove(towerCam(TOWER.height + d.h), 0.55 + dur, smoother);
   SND.whoosh && SND.whoosh();
 }
@@ -5303,31 +5228,26 @@ function updateLift(dt) {
   const landing = !L.landed && L.t >= 0.5 + L.dur;
   if (L.prep && !landing && L.prep.next().done) L.prep = null;
   const top = TOWER.height;
-  if (L.t < 0.5) {
-    L.layer.position.set(0, L.y0 + easeOut(L.t / 0.5) * 0.8, 0);
-    const w = lerp((INSET - 0.12) / (INSET + 0.16), 1, smooth((L.layer.position.y - RAIL_TOP) / 0.3)); L.layer.children[0].scale.set(w, 1, w);
-  }
+  if (L.t < 0.5) L.layer.position.set(0, L.y0 + easeOut(L.t / 0.5) * 0.8, 0);
   else if (!L.landed) {
     const k = clamp((L.t - 0.5) / L.dur), e = smoother(k);
     const P0 = V3(0, L.y0 + 0.8, 0), P2 = V3(0, top + 0.3, TOWER.Z), P1 = V3(0, Math.max(P0.y, P2.y) + 3.4, TOWER.Z * 0.5);
     const a = P0.clone().lerp(P1, e), b = P1.clone().lerp(P2, e); L.layer.position.copy(a.lerp(b, e));
     L.layer.rotation.z = Math.sin(k * Math.PI) * 0.07; L.layer.rotation.x = -Math.sin(k * Math.PI) * 0.05;
-    if (k >= 1) landLayer(L, true);
+    if (k >= 1) landLayer(L);
   } else {
     const k = clamp((L.t - L.landT) / 0.14); L.layer.position.y = L.d.y + 0.3 * (1 - k * k);
-    if (k >= 1 && !L.thud) { L.thud = true; coverTower(L); SND.thud && SND.thud(); const w = TOWER.root.localToWorld(V3(0, L.d.y, 0)); for (const sx of [-1, 1]) dustBurst(w.clone().add(V3(sx * 2.2, 0, 2.3)), 4, 0.9); }
+    if (k >= 1 && !L.thud) { L.thud = true; SND.thud && SND.thud(); const w = TOWER.root.localToWorld(V3(0, L.d.y, 0)); for (const sx of [-1, 1]) dustBurst(w.clone().add(V3(sx * 2.2, 0, 2.3)), 4, 0.9); }
     if (L.t - L.landT > 1.0) finishLift();
   }
 }
-function coverTower(L) { // the picture below is covered now: swap it for a light stand-in
-  const T = L.under; if (!T) return; L.under = null;
-  for (const p of T.pieces) disposeModel(p); disposeGroup(T.group); TOWER.root.remove(T.group);
-  T.d.mesh = bakedLayer(T.d); T.d.mesh.position.y = T.d.y; TOWER.root.add(T.d.mesh);
-}
-function landLayer(L, settling) {
+function landLayer(L) {
   if (L.landed) return;
-  L.landed = true; L.landT = L.t; L.under = TOWER.top;
-  if (!settling) coverTower(L); // it still has the last 0.3 to come down: the one below stays as it is until then
+  L.landed = true; L.landT = L.t;
+  if (TOWER.top) { // the picture below is covered now: swap it for a light stand-in
+    const T = TOWER.top; for (const p of T.pieces) disposeModel(p); disposeGroup(T.group); TOWER.root.remove(T.group);
+    T.d.mesh = bakedLayer(T.d); T.d.mesh.position.y = T.d.y; TOWER.root.add(T.d.mesh);
+  }
   TOWER.root.attach(L.layer); L.layer.rotation.set(0, 0, 0); L.layer.position.set(0, L.d.y + 0.3, 0);
   TOWER.layers.push(L.d); TOWER.height += L.d.h;
   TOWER.top = { group: L.layer, pieces: L.pieces, recs: L.recs, d: L.d };
@@ -5336,7 +5256,7 @@ function landLayer(L, settling) {
 function settleLift() { // restart pressed while the picture is still on its way: put it down at once
   const L = G.lift; if (!L) return;
   if (!L.landed) landLayer(L);
-  coverTower(L); L.layer.position.y = L.d.y;
+  L.layer.position.y = L.d.y;
   finishLift();
 }
 function finishLift() {
@@ -7420,7 +7340,6 @@ function updateGame(dt) {
     if (p.flinch && G.time - p.flinch < 0.35) { const k = (G.time - p.flinch) / 0.35; p.m.body.position.y += Math.sin(k * Math.PI) * 0.16; }
     if (p.isPart) updateDrips(p, dt);
   }
-  if (G.hold?.moved && G.hold.p.state === 'held') rvClearHand(G.hold);
   // Resolve the far hand after both pieces have moved this frame.
   const pulled=G.cut?.fx;
   if(pulled?.kind==='tear'&&pulled.parts&&!pulled.snapped){
@@ -8858,7 +8777,7 @@ function restartLevel() {
 function commitPicture() {
   if (!G.picture) return;
   if (!G.lift) nextLevel();
-  const L = G.lift; landLayer(L); coverTower(L); L.layer.position.y = L.d.y; discardCast(L.cast); G.lift = null;
+  const L = G.lift; landLayer(L); L.layer.position.y = L.d.y; discardCast(L.cast); G.lift = null;
 }
 function deferForFinalDrop(action) {
   const drop = G.dropping?.drop;
