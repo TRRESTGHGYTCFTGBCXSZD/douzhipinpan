@@ -386,6 +386,7 @@ body #count small,body #saved small{color:var(--worldMuted)}
   <span id="hint" role="status"></span>
   <div class="tools">
     <button id="cutBtn" aria-pressed="false" data-i18n-aria-label="cut" aria-label="망치" data-i18n-title="cut" title="망치" hidden><svg viewBox="0 0 24 24"><path stroke-linejoin="round" d="M3 19 13 9l2 2L5 21 3 19ZM9 5l4-3 9 9-3 4-3-3 1-1-5-5-1 1Z"/></svg><b id="cutN"></b></button>
+    <button id="hammerBtn" aria-pressed="false" data-i18n-aria-label="cut" aria-label="망치" data-i18n-title="cut" title="망치"><svg viewBox="0 0 24 24"><path stroke-linejoin="round" d="M3 19 13 9l2 2L5 21 3 19ZM9 5l4-3 9 9-3 4-3-3 1-1-5-5-1 1Z"/></svg><b id="cutN"></b></button>
     <button id="helpBtn" aria-pressed="false" data-i18n="hint">힌트</button>
     <span id="count"></span>
     <span id="saved" hidden data-i18n-title="rescue.saved"><span id="savedLbl" data-i18n="rescue.saved"></span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6.4" height="6.4" rx="1"/><rect x="1" y="8.6" width="6.4" height="6.4" rx="1"/><rect x="8.6" y="8.6" width="6.4" height="6.4" rx="1"/></svg> <span id="savedNum"></span> <small id="savedGoal"></small></span>
@@ -14237,6 +14238,7 @@ async function yieldScene(budget=9){
    ========================================================= */
 
 /* ---------- 0. helpers ---------- */
+let gerio_arrivaltensor
 const $ = s => document.querySelector(s);
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -14947,14 +14949,14 @@ function buildBin() {
   BIN.steel = steel; BIN.steelLid = steelLid;
   // outer shell
   const outer = [V3(0.0, 0.0), V3(0.95, 0.0), V3(0.985, 0.04), V3(Ro - 0.01, H - 0.06), V3(Ro, H - 0.02), V3(Ro - 0.005, H)].map(v => new THREE.Vector2(v.x, v.y));
-  const shell = new THREE.Mesh(new THREE.LatheGeometry(outer, 72), steel); BIN.body.add(shell);
+  const shell = new THREE.Mesh(new THREE.LatheGeometry(outer, 72), steel); /*BIN.body.add(shell);*/
   // inner wall: drawn from both sides so the far wall is never see-through when the lid is up
   const inn = []; for (let i = 0; i <= 10; i++) { const y = lerp(H, BIN.floorY, i / 10); inn.push(new THREE.Vector2(lerp(Ri, 0.93, i / 10), y)); }
   const ig = new THREE.LatheGeometry(inn, 72); const ic = []; const ip = ig.attributes.position; const cc = new THREE.Color();
   for (let i = 0; i < ip.count; i++) { const t = clamp((ip.getY(i) - BIN.floorY) / (H - BIN.floorY)); const k = Math.pow(t, 0.7); cc.setRGB(lerp(0.24, 0.68, k), lerp(0.25, 0.71, k), lerp(0.26, 0.74, k)); ic.push(cc.r, cc.g, cc.b); }
   ig.setAttribute('color', new THREE.Float32BufferAttribute(ic, 3));
   const inner = new THREE.Mesh(ig, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.45, envMap: ENV, envMapIntensity: 0.35, side: THREE.DoubleSide }));
-  BIN.innerMat = inner.material; BIN.body.add(inner);
+  BIN.innerMat = inner.material; /*BIN.body.add(inner);*/
   const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.93, 48), new THREE.MeshStandardMaterial({ color: 0x2e3337, roughness: 0.7 }));
   bottom.rotation.x = -Math.PI / 2; bottom.position.y = BIN.floorY + 0.001; BIN.body.add(bottom);
   // what has rotted down: a murky layer on the floor
@@ -14964,7 +14966,7 @@ function buildBin() {
     for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h, rad = 1 + r() * 4; c.fillStyle = r() < 0.5 ? 'rgba(20,16,10,.45)' : 'rgba(170,160,110,.22)'; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.fill(); }
   }, { repeat: true });
   BIN.sludgeMat = new THREE.MeshStandardMaterial({ map: slTex, roughness: 0.3, metalness: 0.05, envMap: ENV, envMapIntensity: 0.3 });
-  BIN.sludge = new THREE.Mesh(new THREE.CircleGeometry(1, 48), BIN.sludgeMat); BIN.sludge.rotation.x = -Math.PI / 2; BIN.body.add(BIN.sludge);
+  BIN.sludge = new THREE.Mesh(new THREE.CircleGeometry(1, 48), BIN.sludgeMat); BIN.sludge.rotation.x = -Math.PI / 2; /*BIN.body.add(BIN.sludge);*/
   setSludge(BIN.floorY + 0.06);
   // rim lip
   const lip = new THREE.Mesh(new THREE.TorusGeometry(Ro - 0.035, 0.04, 10, 72), steelLid); lip.rotation.x = Math.PI / 2; lip.position.y = H; BIN.body.add(lip);
@@ -14974,9 +14976,9 @@ function buildBin() {
   BIN.lidPivot.position.set(0, H + 0.012, -Ro + 0.02); BIN.body.add(BIN.lidPivot);
   const lid = new THREE.Group(); lid.position.z = Ro - 0.02; BIN.lidPivot.add(lid);
   const dome = [new THREE.Vector2(Ro + 0.035, -0.07)]; for (let i = 12; i >= 0; i--) { const a = i / 12; dome.push(new THREE.Vector2(Math.max(0.0001, Math.sin(a * Math.PI / 2) * (Ro + 0.035)), 0.24 * Math.cos(a * Math.PI / 2) + 0.03)); }
-  const domeMesh = new THREE.Mesh(new THREE.LatheGeometry(dome, 72), steelLid); lid.add(domeMesh);
+  const domeMesh = new THREE.Mesh(new THREE.LatheGeometry(dome, 72), steelLid); /*lid.add(domeMesh);*/
   const under = new THREE.Mesh(new THREE.CircleGeometry(Ro + 0.02, 48), new THREE.MeshStandardMaterial({ color: 0x9aa4ab, roughness: 0.55, side: THREE.DoubleSide }));
-  under.rotation.x = Math.PI / 2; under.position.y = -0.05; lid.add(under);
+  under.rotation.x = Math.PI / 2; under.position.y = -0.05; /*lid.add(under);*/
   const band = new THREE.Mesh(new THREE.CylinderGeometry(Ro + 0.045, Ro + 0.045, 0.085, 72, 1, true), plastic); band.position.y = -0.025; lid.add(band);
   // sensor window + LED on the front of the lid band
   const win = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.075, 0.05), new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.15, metalness: 0.5, envMap: ENV }));
@@ -15252,6 +15254,7 @@ function faceRect(p) {
 
 // face textures (shared by mood)
 const FACE = { W: 256, H: 192, eyeX: 52, eyeY: 86, rx: 32, ry: 36 };
+/*
 const MOODS = {
   eager: { eyes: 'clear', brows: 'high', mouth: 'beam', blush: 1.3, pupil: 1.18, cute: 1 },
   recognise: { eyes:'open',brows:'worry',mouth:'smileWobble',tears:0.8,pupil:0.88,blush:0.3 },
@@ -15290,19 +15293,58 @@ const MOODS = {
   sleep: { eyes: 'blink', brows: 'none', mouth: 'slack', blush: 0 },
   beam: { eyes: 'clear', brows: 'high', mouth: 'beam', blush: 1.35, pupil: 1.24, kira: 1, cute: 1 },
   // the faces on the pile hold still: the iris is painted in
-  //pile: { eyes: 'clear', bake: 1, brows: 'up', mouth: 'grin', blush: 1.2, cute: 1 },
-  //under: {eyes:'droop',bake:1,brows:'worry',mouth:'wavyOpen',pale:.64,tears:1},
-  //spent: {eyes:'clouded',brows:'worry',mouth:'slack',pale:1,tears:1},
-  //reaching: {eyes:'half',bake:1,brows:'worry',mouth:'o',pale:1,tears:1},
-  //pileLaugh: { eyes: 'happy', brows: 'high', mouth: 'beam', blush: 1.35, cute: 1 },
-  //beamFlinch: { eyes: 'squeeze', brows: 'up', mouth: 'beam', blush: 1, kira: 1 },
-  //welcome to hell
   pile: { eyes: 'clear', bake: 1, brows: 'up', mouth: 'grin', blush: 1.2, cute: 1 },
-  under: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
-  spent: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
-  reaching: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
+  under: {eyes:'droop',bake:1,brows:'worry',mouth:'wavyOpen',pale:.64,tears:1},
+  spent: {eyes:'clouded',brows:'worry',mouth:'slack',pale:1,tears:1},
+  reaching: {eyes:'half',bake:1,brows:'worry',mouth:'o',pale:1,tears:1},
   pileLaugh: { eyes: 'happy', brows: 'high', mouth: 'beam', blush: 1.35, cute: 1 },
-  beamFlinch: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
+  beamFlinch: { eyes: 'squeeze', brows: 'up', mouth: 'beam', blush: 1, kira: 1 },
+};
+*/
+//welcome to hell
+const MOODS = {
+  eager: { eyes: 'open', brows: 'up', mouth: 'grin', blush: 1 },
+  recognise: { eyes:'open',brows:'worry',mouth:'smileWobble',tears:0.8,pupil:0.88,blush:0.3 },
+  swallow: { eyes:'big',brows:'worry',mouth:'flat',pupil:0.73,tears:0.9 },
+  watch: { eyes:'open',brows:'worry',mouth:'flat',pupil:0.82,pale:0.16 },
+  tentative: { eyes:'open',brows:'worry',mouth:'smileWobble',pupil:1.08,blush:0.5 },
+  startle: { eyes:'big',brows:'up',mouth:'o',pupil:0.84 },
+  flinch: { eyes:'squeeze',brows:'worry',mouth:'grit',pale:0.23 },
+  hope: { eyes: 'big', brows: 'up', mouth: 'smile', blush: 1, pupil: 1.18 },
+  run: { eyes: 'open', brows: 'push', mouth: 'pant', blush: 1 },
+  pant: { eyes: 'open', brows: 'up', mouth: 'pant', blush: 1 },
+  anxious: { eyes: 'open', brows: 'worry', mouth: 'wavy', blush: .5, pupil: .85 },
+  proud: { eyes: 'happy', brows: 'up', mouth: 'smile', blush: 1 },
+  cheer: { eyes: 'happy', brows: 'up', mouth: 'grin', blush: 1 },
+  shock: { eyes: 'wide', brows: 'high', mouth: 'o', blush: 0, pupil: .58 },
+  sad: { eyes: 'droop', brows: 'worry', mouth: 'frown', blush: .35, pupil: .95 },
+  scared: { eyes: 'wide', brows: 'worry', mouth: 'wavyOpen', blush: 0, pupil: .62 },
+  fall: { eyes: 'squeeze', brows: 'worry', mouth: 'scream', blush: 0 },
+  dizzy: { eyes: 'squeeze', brows: 'none', mouth: 'wavyOpen', blush: .3 },
+  // cut and discarded
+  pain: { eyes: 'squeeze', brows: 'worry', mouth: 'grit', blush: 0, tears: 1 },
+  strain: { eyes: 'crush', brows: 'agony', mouth: 'gritWide', blush: 0, flush: .8, sweat: 1, lines: 1 },
+  agony: { eyes: 'crush', brows: 'agony', mouth: 'howl', blush: 0, flush: 1, tears: 1, squirt: 1 },
+  hurt: { eyes: 'droop', brows: 'worry', mouth: 'wavy', blush: .15, tears: .9, pupil: .9 },
+  bitter: { eyes: 'happy', brows: 'worry', mouth: 'smileWobble', blush: .35, tears: .75, sweat: 1 },
+  beg: { eyes: 'big', brows: 'worry', mouth: 'wavyOpen', blush: .25, tears: 1, pupil: 1.2 },
+  weak: { eyes: 'droop', brows: 'worry', mouth: 'frown', blush: 0, pupil: .8, tears: .45 },
+  faint: { eyes: 'half', brows: 'none', mouth: 'o', blush: 0, pupil: .72 },
+  doomed: { eyes: 'droop', brows: 'worry', mouth: 'frown', blush: 0, tears: 1, pupil: .8 }, // no room left for it
+  rolled: { eyes: 'rolled', brows: 'worry', mouth: 'gape', blush: 0, pale: 1, tears: 1, sweat: 1 }, // past the scream: eyes gone back, jaw hanging, colour drained
+  clouded: { eyes: 'clouded', brows: 'none', mouth: 'slack', blush: 0 },
+  dead: { eyes: 'dead', brows: 'none', mouth: 'slack', blush: 0 },
+  // down in the bin: thrown away once already, and it shows
+  glare: { eyes: 'open', brows: 'push', mouth: 'grit', flush: 0.7, pupil: .85 },
+  gloom: { eyes: 'half', brows: 'none', mouth: 'flat', blush: 0, pupil: .78, pale: .3 },
+  sleep: { eyes: 'blink', brows: 'none', mouth: 'slack', blush: 0 },
+  beam: { eyes: 'happy', brows: 'up', mouth: 'beam', blush: 1.15, kira: 1 }, // the mould is full: only now, a real smile
+  beamFlinch: { eyes: 'squeeze', brows: 'up', mouth: 'beam', blush: 1, kira: 1 },
+  pile: { eyes: 'clear', bake: 1, brows: 'up', mouth: 'grin', blush: 1.2, cute: 1 },
+  under: {eyes:'droop',bake:1,brows:'worry',mouth:'wavyOpen',pale:.64,tears:1},
+  spent: {eyes:'clouded',brows:'worry',mouth:'slack',pale:1,tears:1},
+  reaching: {eyes:'half',bake:1,brows:'worry',mouth:'o',pale:1,tears:1},
+  pileLaugh: { eyes: 'happy', brows: 'high', mouth: 'beam', blush: 1.35, cute: 1 },
 };
 const OPEN_EYES = { open: 1, big: 1, wide: 1, droop: 1, half: 1, clear: 1 };
 // what a block always has, whatever it feels: bit 1 thick brows, bit 2 laughing on the pile. From its colour and shape, so its copy on the pile matches
@@ -15313,7 +15355,7 @@ function faceVar(o) {
   const r = hash32(h), v = (r % 100 < 38 ? 1 : 0) | ((r >>> 9) % 100 < 42 ? 2 : 0); FV.set(o, v); return v;
 }
 const faceCache = new Map();
-function drawFace(c, mood, blink, fv = 0) {
+function drawFace(c, mood, blink, fv = 0, iszena = 0) {
   const M = MOODS[mood]; const { eyeX, eyeY } = FACE; const ink = '#2a1d15';
   c.save(); c.translate(0, 32); c.lineCap = 'round'; c.lineJoin = 'round';
   if (M.bin) { drawFaceBin(c, M); c.restore(); return; }
@@ -18587,7 +18629,7 @@ function updateBin(dt) {
   const aw = 14, az = 0.35; const wa = -aw * aw * BIN.wobble - 2 * az * aw * BIN.wobbleV; BIN.wobbleV += wa * dt; BIN.wobble += BIN.wobbleV * dt;
   BIN.body.rotation.x = BIN.wobble; BIN.body.rotation.z = BIN.wobble * 0.6 * Math.sin(BIN.wobAxis);
   BIN.body.scale.set(1 + BIN.wobble * 0.3, 1 - Math.abs(BIN.wobble) * 0.6, 1 + BIN.wobble * 0.3);
-  const visible = BIN.open > 0.02 || !!G.dropping;
+  const visible = BIN.open > 0.02 || !!G.dropping || true;
   BIN.pile.visible = visible;
   if (visible) { for (const it of BINS.items) animateBinItem(it, dt); if (G.mode === 'dispose' || G.mode === 'cleared') { BINS.whimperT -= dt; if (BINS.whimperT <= 0) { BINS.whimperT = rand(1.2, 2.6); const al = BINS.items.filter(it => it.p.hasFace && binAge(it) <= 2); if (al.length) SND.whimper && SND.whimper(al[(Math.random() * al.length) | 0].p, 0.7); } } }
   updateFlies(dt, visible);
@@ -19619,27 +19661,29 @@ function startCutFx(p, seam) {
   F.ua = F.dir > 0 ? F.u0 : F.u1; F.len = F.u1 - F.u0;
   p.binFace = G.rescue ? (window.__binFace ?? ((Math.random() * 3) | 0)) : -1; p.crack = 0; // down in the bin each one takes it its own way
   splitStart(F);
-  if (style === 'scissors') {
-    pickScissors(F.kind === 'rusty'); drawSmears();
-    const old=SMEAR.list[SMEAR.list.length-1];
-    if(old && G.clock-old.ld<=1)F.residue=old;
-    if (F.kind === 'rusty') { F.nSnip = F.len > 1 ? 6 : 5; F.bites = rustyBites(F); SND.rustyCreak && SND.rustyCreak(0.8); }
-    else { F.nSnip = clamp(Math.round(F.len / 0.75), 3, 4); SND.snipOpen && SND.snipOpen(1); }
-    setMood(p, 'scared');
-  } else {
-    setMood(p, 'strain'); p.contort = 0.4; if (F.kind === 'tear') SND.tear(TEAR.a1); SND.groan(p);
-    p.grip = [V3(),V3()];
-    // Across a face, reaching both hands for the starting corner stretches
-    // one arm along the seam. Brace the two lips near their own shoulders.
-    if (seam.axis==='h' && F.split.faces?.filter(f=>f?.feats).length>1) {
-      const {cx,w}=p.face, run=runs.find(r=>cx>=r.u0 && cx<=r.u1);
-      if (run) F.braceU=[-1,1].map(s=>clamp(cx+s*w*0.36,run.u0+0.16,run.u1-0.16));
-    }
-    p.fxArms = 'grip';
-    if (F.kind === 'tear') return;
-    F.steps = tearStepsBin(F); F.stepI = -1;
-    F.from = { front: 0, gap: 0, rigid: 0, tilt: 0, dimple: 0 };
-  }
+  separate(F);
+  finishCut(F);
+  //if (style === 'scissors') {
+  //  pickScissors(F.kind === 'rusty'); drawSmears();
+  //  const old=SMEAR.list[SMEAR.list.length-1];
+  //  if(old && G.clock-old.ld<=1)F.residue=old;
+  //  if (F.kind === 'rusty') { F.nSnip = F.len > 1 ? 6 : 5; F.bites = rustyBites(F); SND.rustyCreak && SND.rustyCreak(0.8); }
+  //  else { F.nSnip = clamp(Math.round(F.len / 0.75), 3, 4); SND.snipOpen && SND.snipOpen(1); }
+  //  setMood(p, 'scared');
+  //} else {
+  //  setMood(p, 'strain'); p.contort = 0.4; if (F.kind === 'tear') SND.tear(TEAR.a1); SND.groan(p);
+  //  p.grip = [V3(),V3()];
+  //  // Across a face, reaching both hands for the starting corner stretches
+  //  // one arm along the seam. Brace the two lips near their own shoulders.
+  //  if (seam.axis==='h' && F.split.faces?.filter(f=>f?.feats).length>1) {
+  //    const {cx,w}=p.face, run=runs.find(r=>cx>=r.u0 && cx<=r.u1);
+  //    if (run) F.braceU=[-1,1].map(s=>clamp(cx+s*w*0.36,run.u0+0.16,run.u1-0.16));
+  //  }
+  //  p.fxArms = 'grip';
+  //  if (F.kind === 'tear') return;
+  //  F.steps = tearStepsBin(F); F.stepI = -1;
+  //  F.from = { front: 0, gap: 0, rigid: 0, tilt: 0, dimple: 0 };
+  //}
 }
 
 // The original two catches and the long pause run on game time. Each
@@ -19909,28 +19953,28 @@ function tearRun(F, dt) {
 }
 
 function updateCutFx(dt) {
-  const c = G.cut; if (!c || c.mode !== 'anim') return; const F = c.fx; F.t += dt;
-  if (F.kind === 'tear') { tearMain(F,dt); return; }
-  if (!F.parts) {
-    if (F.style === 'scissors') { if (F.kind === 'rusty') sciRusty(F, dt); else sciClean(F, dt); } else tearRun(F, dt);
-    if (!F.parts) { splitUpdate(F, dt); followWound(F, dt); return; }
-  }
-  // apart: the halves fall open like a split fruit and it screams
-  const kk = F.t - F.tSep, k = clamp(kk / 0.5), sc = c.sc;
-  if (F.style === 'scissors' && SCI) { // out of the cut the way they are standing, up through the gap, and only then back and away
-    if (!F.sciOut) F.sciOut = { pos: SCI.position.clone(), lift: V3(0, 0, 1).applyQuaternion(SCI.quaternion), back: V3(-1, 0, 0).applyQuaternion(SCI.quaternion), mir: (F.sg && F.sg.mir) || 1 }; // straight up the blades' own plane, then back the way they came
-    const up = easeOut(clamp(kk / 0.32)) * 1.05 * sc, back = easeIn(clamp((kk - 0.24) / 0.5)) * 1.4 * sc;
-    SCI.position.copy(F.sciOut.pos).addScaledVector(F.sciOut.lift, up).addScaledVector(F.sciOut.back, back).add(V3(0, back * 0.35, 0));
-    setScissors(lerp(0.03, 0.6, smooth((kk - 0.3) / 0.3))); { const k = sc * 1.45 * (1 - 0.5 * clamp((kk - 0.3) / 0.5)); SCI.scale.set(k, k * F.sciOut.mir, k); } if (kk > 0.85) SCI.visible = false;
-  }
-  pushApart(F, 0.44 * easeOut(kk / 0.35), 0, smoother(kk / 0.45)); F.trem = 1;
-  if (F.split && F.split.sci) { F.split.sci.w = 1 - smooth(kk / 0.22); if (F.split.sci.w <= 0) F.split.sci = null; } // the halves have fallen apart: the room for the blades is no longer needed
-  if (F.split && !F.split.done) { if (F.split.relax < 0) F.split.relax = 0; splitUpdate(F, dt); if (F.split.relax > 1.1) splitEnd(F); }
-  if (F.style === 'tear' && kk < 0.5) oozeOpen(F, dt, 10);
-  if (F.echo && F.t >= F.echo.at) { if (F.echo.q.m) SND.yelp(F.echo.q, 2); F.echo = null; }
-  const after = kk - (G.rescue ? 0.4 : 0);
-  woundAftermath(F, after); followWound(F, dt);
-  if (after > 2 && !F.done) finishCut(F);
+  //const c = G.cut; if (!c || c.mode !== 'anim') return; const F = c.fx; F.t += dt;
+  //if (F.kind === 'tear') { tearMain(F,dt); return; }
+  //if (!F.parts) {
+  //  if (F.style === 'scissors') { if (F.kind === 'rusty') sciRusty(F, dt); else sciClean(F, dt); } else tearRun(F, dt);
+  //  if (!F.parts) { splitUpdate(F, dt); followWound(F, dt); return; }
+  //}
+  //// apart: the halves fall open like a split fruit and it screams
+  //const kk = F.t - F.tSep, k = clamp(kk / 0.5), sc = c.sc;
+  //if (F.style === 'scissors' && SCI) { // out of the cut the way they are standing, up through the gap, and only then back and away
+  //  if (!F.sciOut) F.sciOut = { pos: SCI.position.clone(), lift: V3(0, 0, 1).applyQuaternion(SCI.quaternion), back: V3(-1, 0, 0).applyQuaternion(SCI.quaternion), mir: (F.sg && F.sg.mir) || 1 }; // straight up the blades' own plane, then back the way they came
+  //  const up = easeOut(clamp(kk / 0.32)) * 1.05 * sc, back = easeIn(clamp((kk - 0.24) / 0.5)) * 1.4 * sc;
+  //  SCI.position.copy(F.sciOut.pos).addScaledVector(F.sciOut.lift, up).addScaledVector(F.sciOut.back, back).add(V3(0, back * 0.35, 0));
+  //  setScissors(lerp(0.03, 0.6, smooth((kk - 0.3) / 0.3))); { const k = sc * 1.45 * (1 - 0.5 * clamp((kk - 0.3) / 0.5)); SCI.scale.set(k, k * F.sciOut.mir, k); } if (kk > 0.85) SCI.visible = false;
+  //}
+  //pushApart(F, 0.44 * easeOut(kk / 0.35), 0, smoother(kk / 0.45)); F.trem = 1;
+  //if (F.split && F.split.sci) { F.split.sci.w = 1 - smooth(kk / 0.22); if (F.split.sci.w <= 0) F.split.sci = null; } // the halves have fallen apart: the room for the blades is no longer needed
+  //if (F.split && !F.split.done) { if (F.split.relax < 0) F.split.relax = 0; splitUpdate(F, dt); if (F.split.relax > 1.1) splitEnd(F); }
+  //if (F.style === 'tear' && kk < 0.5) oozeOpen(F, dt, 10);
+  //if (F.echo && F.t >= F.echo.at) { if (F.echo.q.m) SND.yelp(F.echo.q, 2); F.echo = null; }
+  //const after = kk - (G.rescue ? 0.4 : 0);
+  //woundAftermath(F, after); followWound(F, dt);
+  //if (after > 2 && !F.done) finishCut(F);
 }
 
 // how far along the seam a point the finger touched lies (for which way the cut goes)
@@ -20671,7 +20715,7 @@ function updateGame(dt) {
     // Selection is a separate scene mesh. These frames bypass updateGuide.
     clearSelectionHalo(); updateRescue(dt); return;
   }
-  if (G.restartQueued && G.mode === 'play') { G.restartQueued = false; rbStart(); }
+  if (G.restartQueued && G.mode === 'play') { G.restartQueued = false; beginRestartSweep(); rbStart(); }
   if (G.mode === 'restart') {
     updateRestartSweep(dt); updateBin(dt); updateParticles(dt);
     return;
@@ -20966,7 +21010,7 @@ const SND = (() => {
      the last chord still ringing under them, so a lap runs on to there and
      picks up at SEAM. Keep playing across launches and spills. */
   const MUSIC = (() => {
-    const BAR = 2 * 60 / 128, LOOP = 4384801/44100, LEAD = .12, SEAM = 403796/44100, LEVEL = .3;
+    const BAR = 2 * 60 / 128, LOOP = 4384801/44100, LEAD = .12, SEAM = 403796/44100, LEVEL = .1;
     let buffer = null, loading = false, playing = false, source = null, mix = null;
     let since = 0, volume = 1, rise = .08;
     const room = () => {
@@ -22346,7 +22390,13 @@ $('#helpBtn').addEventListener('click', () => {
 
 });
 $('#cutBtn').addEventListener('click', () => {
-  SND.unlock();enterCutMode();
+  SND.unlock();
+  if (G.cut) { if (G.cut.mode !== 'anim') { exitCutMode(); SND.ui(); } return; }
+  if (G.cutsLeft <= 0) { say('hint.noCuts', true, 3.2); return; }
+  enterCutMode();
+});
+$('#hammerBtn').addEventListener('click', () => {
+  SND.unlock();rvTool();
 
 
 
@@ -22363,10 +22413,11 @@ function dismissArrival(){
 }
 function announceWorld(level,inBin=false){
   if(document.hidden||G.paused)return;
-  dismissArrival();
-  gameText.bind($('#arrivalLevel'),inBin?'binLevel':'level',{level});
-  arrival.classList.add('shown');
-  arrivalTimer=setTimeout(dismissArrival,1950);
+  gerio_arrivaltensor = 0;
+  //dismissArrival();
+  //gameText.bind($('#arrivalLevel'),inBin?'binLevel':'level',{level});
+  //arrival.classList.add('shown');
+  //arrivalTimer=setTimeout(dismissArrival,1950);
 }
 stageEl.addEventListener('pointerdown',dismissArrival,{passive:true});
 function syncBinMenu() {
@@ -22404,7 +22455,7 @@ function restartLevel() {
   closeModals(); G.paused=false;last=performance.now();SND.unlock();
   $('#redoBtn').classList.remove('nudge');
   if(G.mode==='intro'){G.restartQueued=true;return}
-  if(G.mode==='play')rbStart();
+  if(G.mode==='play'){beginRestartSweep(); rbStart();}
 
 
 
@@ -25522,7 +25573,7 @@ function hFreeLevel(J,rec,frames){
   const li=J.batch.length,n=rec.n,row={rec,items:[]};J.batch.push(row);
   function add(k,shapes,mass){
     const f=frames[k]||frames[0],b=hBody(shapes,mass,f,{material:k?MAT.piece:MAT.tray,ld:.11,ad:.19});
-    hWorld.addBody(b);b.addEventListener('collide',hOnHit);b.velocity=new PHYS.Vec3(Math.random()*100-50,Math.random()*100-50,Math.random()*100-50);b.angularVelocity=new PHYS.Vec3(Math.random()*30000-15000,Math.random()*30000-15000,Math.random()*30000-15000);
+    hWorld.addBody(b);b.addEventListener('collide',hOnHit);/*b.velocity=new PHYS.Vec3(Math.random()*100-50,Math.random()*100-50,Math.random()*100-50);b.angularVelocity=new PHYS.Vec3(Math.random()*30000-15000,Math.random()*30000-15000,Math.random()*30000-15000);*/
     const item={li,k,body:b,f:hFrame(),start:b.position.clone(),obj:null,r:k?rec.recs[k-1]:null};
     if(!J.instant){
       const g=item.obj=J.plan?.meshes.get(k?rec.recs[k-1]:rec)||hMovingMesh(J,rec,k);
@@ -26411,12 +26462,15 @@ function tick(dt) {
 const zenagui = new Image();
 zenagui.src = "data:image/png;base64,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";
 const zenapopup = new Image();
-zenapopup.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOAAAAAwCAYAAAAIE3bOAAAAAXNSR0IArs4c6QAAA0dJREFUeJztncFx2zAQRVcaFxAc0kIqoEvguGYOO5BZQVrwgapAyiGDhJZIYkH8hQDyv5stegFB+/EXMESKEEIIIYQQQgg5CqfQBb/l510T6Jd8BWMRshdQunjDdOd/hyhEsme0wtNyRgYTwXeQkFKwyG24AEUoQrI/rHIaVi7OdZDlKNkDlrkNc0CKjRwFZK7DRfM4W1CYpGas89lkDUgI0QF3p/P589uMcbu9P7XR9z03aUhxtG37lKuafE4B9n/AEFPROedyNUuImmmOzonRAmw9OzNb+DdF0ZGaGMdRRP4K0dIFYYEeOyki0nVXCo9UzTiO8vHx4+n3KBEGg8wJS0Oq+Jqmibp+GAbI3/mfQ/2au26p7bVrH18L9T/UP22cpXhbx08TI2YcQiA+Ly1LItQQEqrJLujlcqLzbUCT/LECyR0vN2v9R70355xcLjZLQvgmTNddRSRdfKkz/dYZr2mapNly2nZMAsTM6DF93BovdQymMaxFPtd/iza77rrZCZeAOeDt9n7KveZDlBdkH0wFZyV455x03RW6CRN0QG1jfd/f91J2IlzQilL79SqGYfgnuEfhTV9D4ZyTvu/vbYsRYbUnYeh+xDOXA7XkBUSAe3K/reuWuQlhLdYwDNUkSQyx44Birj0rvAsiYmU7CYOE7kfmqDEfqi1BLcm1e0dIsgBzl590P1ICqDKUDrgAXZDkoKo1YIz7bT2K9Sr8ljnqKJpHMw4xx8lS+0O+QwdcQeuCaxNDjJMiJxYtSAGhxuFIVOOAsWu/Wmdm9FG0mNhbryXbqUaAr2JaGmpP3pfE40mRHMIqcRxKJbkEbdv25L+8aAV3PtOYjhvFgWEcR8i35umAClI3SEpI+pxOWPI4lEbxmzB0Pxx0wvKACDBHGfpqQrP62gRR0g6glQhrG4cUUOWnSOEOSPezgU5YDjABHtkFEWjWmEgowm0g3U8E7IBIEdL97OHYxoEWn0gFu6DWd/cqJQm1O63+Wmtyj19tnxcK+BrQu+Dey1ELNMm1twSsAZ/PFnfLNr399p6+KU+OiZXwPOb3v+et6UmNTG9Nb9lOtmf38eEspHSmy6YqH86ihY8nIyWSS3SEEEIIIYQQQo7JH3yv57cEZf1TAAAAAElFTkSuQmCC";
+zenapopup.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcAAAABgCAYAAACKTqIpAAAAAXNSR0IArs4c6QAABBRJREFUeJzt3cFt21gUhtFrYwqIFtPCdOASjNQsuANPB2lhFnIFmqxeQCuKLFmU9V/ynJUBI8ETF+/jJSm6CgAAAAAAAAAAAAAAAABI9XDtf/Cj/v5/joVUVf1T/129HgByJTXjr7kWMofpgRFDgGWYM3pzigrg1DhgQgjQU2r4hsd7L+Aj6QcQgN912LtjJ8Ap0yBADx3CN8RPgFOdDizA2nTbo1sFEADm0i6A3c4wANag494cc0/t0oPnfiBAhq77d8xDMOOAdDyLAOBjKeEbohYznBvBtIMJsDad9+vIe4CJBwqAz0nd0yMDWJV7wAA4X/JeHhvAc7hfCHA/3ffg6AAmnzkAcFr6Hh4dQAC4leg6V1U9Pv57csTe75/O/gwvLy+tx3WAW3t+fj57T51zf76HmO8B3oLgAVzmcN+8JIjdRH+wj84uqn4/wzgVvc1mM8eyABZrt9v98XeHMfzMHp0kdmFVl43Xx8IneADXORbEaQg7XwaNXdi5ZxbCB3B7fwph5ykwclHnHNCqqu327dfPogfwNaYx/P7921n/JjGCcQsSP4B8S4hgzFOg54ZvSvgA7mPsv6cemjk09vmUEF69iM+E61rb7Zv4AYTY7XZnT4Fzujak7d4EI34AWTabzbvbUl20C6D4AeTpuDe3CuDra8RlYwCO6LZHxzwEc4rLngA9vL4+3O2e4KXiJ0DxA+ilyz3B2KdAx8ETP4CexlckbjUNLuop0P3+6WG/f3oQP4D+xh6+3b792t/vvKR3ohZT9f6l1gII0Nv0i/Jpf1opagKcEj+A/pL38qgaj+kv+YABcLkxCSZNgbETIADcUkwAT/0ldwCWIWmvjwng4PInwPIk7u1xAQSArxBxM9LDLwDrkPQwjAkQgFUSQABWSQABWKW7X4N1/w9gXVLuA5oAAVglAQRglQQQgFUSQABWSQABWCUBBGCVBBCAVRJAAFZJAAFYpbu/CabK22AA1iLlLTBVJkAAVkoAAVglAQRgle5+DXZwHxBg2ZLu/1WZAAFYqbgAjjMEAJYjcW+PCWDKSAzA7STt9TEBBICvFFPiwcMwAMuS9vDLEDsBJl4vBuAyyXt5XADTzhAAuF7i3h63oMGlUIDeUi99DnET4KHk8RmA4zrs3ZFVHsYUWGUSBOhiGr/U6a8qPIBVIgjQSZf4VTUIYJUIAnTQKX5VTQJYJYIAybrFr6pRAKtEECBRx/hVNQtglQgCJOkav6qGAax6H8EqIQT4aodfc+gWv6qmARxMgwBfr/PUN9V24cPhNFglhgBzO/bF9s7xq1pAAAchBJjfEsM3LOJDTB0L4SCIAKedeoXZUsI3LOrDHDoVQwA+trToTS32gx0jiACnLTl4AAAAAAAAAAAAAAAAAEAfPwHIOXgscoy9CwAAAABJRU5ErkJggg==";
+const stagenumbers = new Image();
+stagenumbers.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAAQCAYAAACBSfjBAAAAAXNSR0IArs4c6QAAAPtJREFUWIXlVlEOxSAIg8X7X5n380yIWQUE3ZL1a5u2ZYgoExGJiNANmJn1e5+HviO+V//OA3G1xkw/y7fidxmMIvrHLb4FpOVN4NNo/cFbVQgW3xr3LuQIa1dYvGz8jZxA1YoC9I7rYCrh8a3AdcJkBtQaTnhW+D2ewI5TyavGaxJ4CpXVRxTogTNEeti4Zb1cq/+u9GcdA+L37yjOdAXOErB7W1rJRyd9JC5rbkkFeozGeeOqR382eg1BmF2DRET4D8T7TA+s7n0dZRW4iugF+G34RAXuXJTtCUQn3Cl+FpZ/0xOzRpnxXfre6lvVv2bCFSWf1bf4T+v/AL5MFB79NEB8AAAAAElFTkSuQmCC";
 const offscreencanvas = document.createElement('canvas');
 const offscreenctx = offscreencanvas.getContext('2d');
 const offscreencanvas2 = document.createElement('canvas');
 const offscreenctx2 = offscreencanvas2.getContext('2d');
 function CV1000Moasic(ctx,x,y,source,moasicsize){
+	if (moasicsize <= 1) {ctx.drawImage(source,x,y); return;}
 	const w = source.width, h = source.height;
 	if (offscreencanvas.width !== w || offscreencanvas.height !== h) {
 		offscreencanvas.width = w;
@@ -26440,7 +26494,34 @@ function drawGUI(){
 	var ctx = gui.getContext("2d");
 	ctx.clearRect(0, 0, gui.width, gui.height);
 	ctx.drawImage(zenagui, 0, 0);
-	CV1000Moasic(ctx,Math.floor(width/2)-112,80,zenapopup,4)
+	ctx.drawImage(stagenumbers,Math.floor((G.level/1000)%10)*8,0,8,16,52,38,8,16);
+	ctx.drawImage(stagenumbers,Math.floor((G.level/100)%10)*8,0,8,16,61,38,8,16);
+	ctx.drawImage(stagenumbers,Math.floor((G.level/10)%10)*8,0,8,16,70,38,8,16);
+	ctx.drawImage(stagenumbers,Math.floor(G.level%10)*8,0,8,16,79,38,8,16);
+	if (gerio_arrivaltensor <= 32) {
+		offscreencanvas2.width = zenapopup.width;
+		offscreencanvas2.height = zenapopup.height;
+		offscreenctx2.globalAlpha = (gerio_arrivaltensor)/32;
+		CV1000Moasic(offscreenctx2,0,0,zenapopup,Math.floor(32-gerio_arrivaltensor))
+		ctx.drawImage(offscreencanvas2, Math.floor(width/2)-224, 80);
+		offscreenctx2.globalAlpha = 0;
+	} else if (gerio_arrivaltensor <= 120) {
+		ctx.drawImage(zenapopup, Math.floor(width/2)-224, 80);
+	} else if (gerio_arrivaltensor <= 180) {
+		const deposx = zenapopup.width;
+		const deposy = zenapopup.height;
+		offscreencanvas2.width = deposx;
+		offscreencanvas2.height = deposy;
+		offscreenctx2.globalAlpha = (180-gerio_arrivaltensor)/60;
+		offscreenctx2.drawImage(zenapopup,0,0);
+		const soroposx = Math.floor(width/2)-224;
+		const soroposy = 80;
+		let strip = 0;
+		for (strip = 0; strip < deposy; strip++) {
+			ctx.drawImage(offscreencanvas2,0,strip,deposx,1,soroposx+(Math.sin((strip/6)+(gerio_arrivaltensor*.12))*((gerio_arrivaltensor-120)*2)),soroposy+strip,deposx,1);
+		}
+		offscreenctx2.globalAlpha = 0;
+	}
 }
 
 function frame(now) {
@@ -26454,6 +26535,7 @@ function frame(now) {
   if(!G.paused)hPumpMigration();
   if(renderer.soft&&G.paused)return;
   renderer.render(scene, camera);
+  gerio_arrivaltensor += dt*60;
   drawGUI();
 }
 await yieldScene();

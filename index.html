@@ -867,6 +867,8 @@ window.__SCREAM__="UklGRkhGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSRGAAAg/
    블록 퍼즐 — game script
    ========================================================= */
 
+let fastmode = true;
+
 /* ---------- 0. helpers ---------- */
 const $ = s => document.querySelector(s);
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -6293,7 +6295,12 @@ function startCutFx(p, seam) {
   F.ua = F.dir > 0 ? F.u0 : F.u1; F.len = F.u1 - F.u0;
   p.binFace = G.rescue ? (window.__binFace ?? ((Math.random() * 3) | 0)) : -1; p.crack = 0; // down in the bin each one takes it its own way
   splitStart(F);
-  if (style === 'scissors') {
+  if (fastmode) {
+	F.kind = 'clean';
+	F.K = CUTK[F.kind];
+    separate(F);
+	finishCut(F);
+  } else if (style === 'scissors') {
     pickScissors(F.kind === 'rusty'); drawSmears();
     const old=SMEAR.list[SMEAR.list.length-1];
     if(old && G.clock-old.ld<=1)F.residue=old;
