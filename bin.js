@@ -9,8 +9,9 @@ function createBinStage(engine) {
     live, makeCanvas, newPiece, normCells, particles, partsFor, pieceTopTexture, placeShadow, poseArms, poseLegs, rand,
     randomPoly, readRecord, recFaceOpts, renderer, resumeGame, rngFrom, roundRectPath, say, scene, screenOf, setCam, setMood,
     sky, slabGeometry, sliceBlock, smooth, smoother, spawn, sun, tornFaces, tornRim, updateBin, updateCount, updateDrips, updateFace,
-    updateParticles, updatePuddles, updateTween, } = engine;
+    updateParticles, updatePuddles, updateTween, fastmode } = engine;
 	function andor(a,b,c) { if (a) return b; return c; }
+const safemode = __SAFE_MODE;
 
 // the bin rounds, worked out ahead of time: one a line (decoded below)
 const BIN_ROUNDS_RAW = `
@@ -2281,8 +2282,8 @@ function stagePart(r,isCustomColor,isPartOfPuzzle) {
   const src = { cells: r.cells, w: r.w, h: r.h, texSeed: r.ts || 1, color: whatcolor };
   const geo = slabGeometry(src), sl = sliceBlock(src, geo, r.axis, r.ck, parts, 0.4); geo.dispose();
   const topTex = pieceTopTexture(src, new THREE.Color(whatcolor)); topTex.repeat.set(1 / r.w, 1 / r.h); topTex.offset.set(0.5, 0.5); topTex._refs = 0;
-  const p = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: whatcolor, ...recFaceOpts(r, parts), isPart: true, canCut: false, side: pt.side, x0: pt.x0, y0: pt.y0, cut: { axis: r.axis, k: r.ck, srcCells: r.cells, srcW: r.w, srcH: r.h, idx: r.idx, texSeed: r.ts || 1 }, texSeed: r.ts || 1, cutAt: -40 , extras: {}});
-  buildModel(p, { geo: sl[r.idx].geo, topTex }); tornRim(p, pt, src, r.axis, r.ck, sl[r.idx].loops, 'old'); sl.forEach((s, i) => { if (i !== r.idx) s.geo.dispose(); });
+  const p = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: whatcolor, ...recFaceOpts(r, parts), isPart: true, canCut: false, side: pt.side, x0: pt.x0, y0: pt.y0, cut: andor(safemode,null,{ axis: r.axis, k: r.ck, srcCells: r.cells, srcW: r.w, srcH: r.h, idx: r.idx, texSeed: r.ts || 1 }), texSeed: r.ts || 1, cutAt: -40 , extras: {}});
+  if (safemode) buildModel(p); else buildModel(p, { geo: sl[r.idx].geo, topTex }); tornRim(p, pt, src, r.axis, r.ck, sl[r.idx].loops, 'old'); sl.forEach((s, i) => { if (i !== r.idx) s.geo.dispose(); });
   return p;
 }
 function bodyRecord(b, T, i) {
@@ -2673,8 +2674,10 @@ function updatePour(R, dt) {
     const Z = R.glz, fs = Z ? Z.faces.slice().sort((a,b)=>a.coverAt-b.coverAt).filter((f,i,a)=> a.length<=4 || [0,Math.floor(a.length/3),Math.floor(a.length*2/3),a.length-1].includes(i)) : [];
     for (const F of fs) { const at = 0.036+fs.indexOf(F)*0.071+rand(0,0.06), cheer = F.coverAt - R.t - at; if (cheer < 0.2) continue; F.submerge = SND.cheerDrown(F.p,{at,cheer,live:true,part:fs.indexOf(F),lead:F===fs[fs.length-1]}); }
   }
+  if (!safemode) {
   glazeUpdate(R, dt);
   const Z = R.glz; if (Z && Z.tI >= 0 && !R.pourEnd) R.pourEnd=Z.tI+(Z.faces.length?4.43:3.7);
+  }
 
 }
 // what is under the glaze: which block is in which cell, the faults as pits, and where the mould had nothing
@@ -2712,7 +2715,7 @@ function startRise(R) {
   // its original X/Z and lower board and rail splashes to the exposed floor.
   for (const q of PUD) if (q.mesh.position.y > 0.01) q.mesh.position.y = 0.006;
   grp.attach(BOARD.group); if (Z.mesh) grp.attach(Z.mesh);
-  for (const p of G.pieces) if (p.pos && p.m) { grp.attach(p.m.root); freezeTowerPiece(p); p.m.root.visible = false; p.state = 'towerDone'; }
+  for (const p of G.pieces) if (p.pos && p.m) { grp.attach(p.m.root); freezeTowerPiece(p); /*p.m.root.visible = false;*/ p.state = 'towerDone'; }
   R.lookAt = grp.position; SOC.lookAll = grp.position;
   SOC.glowT = 0; SOC.glowK = 0.001; // the lid up there opens to take it
   SND.rise && SND.rise(); setTimeoutGame(0.15, () => SND.lidAbove && SND.lidAbove());
@@ -2782,8 +2785,12 @@ function afterRise(R) {
   disposeRising(R,true);
   // The bin is now faded out. No stains or falling drops belong outside.
   clearSpills(); engine.clearSceneParticles();
+  if (safemode) { //skip the cutscene entirely on safemode
+  markSeen(); nextRound(R); setCam(stageCamHigh()); camMove(G.camGame, 1.4, smoother); fadeTo(0, null, 0.35); SND.binLand && SND.binLand(); R.phase = 'fall'; R.t = 0; R.walked = false; R.quick = quick; 
+  } else {
   leaveForEdge(R);
   R.phase='fly'; R.t=0; showSkip(true);
+  }
 }
 function clearSpills() { for (const q of PUD) dropPuddle(q); PUD.length = 0; }
 function nextRound(R) {
@@ -3087,7 +3094,7 @@ function updateRescue(dt) {
     if (R.t > 0.6) { R.phase = 'play'; R.t = 0; R.rebuilt = false; G.mode = 'play'; say(); controls(); cutUI(); }
   } else if (ph === 'pour') {
     updatePour(R, dt);
-    if (R.pourEnd && R.t>R.pourEnd && (!R.glz.faces.length || R.t>R.glz.lastPop+0.22 || R.t>7.5)) { R.phase = 'rise'; R.t = 0; startRise(R); }
+    if ((R.pourEnd && R.t>R.pourEnd && (!R.glz.faces.length || R.t>R.glz.lastPop+0.22 || R.t>7.5)) || (safemode && R.t > 1.5)) { R.phase = 'rise'; R.t = 0; startRise(R); }
   } else if (ph === 'rise') { updateRise(R, dt); if (R.white && R.t > R.whiteAt + 0.5) afterRise(R); }
   else if (ph === 'return') {
     if (!R.camGo) { R.camGo = true; camMove(G.camGame, 1.35, smoother); }

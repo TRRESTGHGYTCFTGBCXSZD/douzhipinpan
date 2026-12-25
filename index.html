@@ -164,6 +164,7 @@
   setInterval(function () { if (!webgl) look(); }, 2500); // 아이폰은 2D 게임에 GPU가 다시 켜졌다고 알려 주지 않는다
   window.__pictures = { heal: heal, flush: flush, pixels: pixels, list: function () { return all.map(function (r) { return r.deref(); }).filter(Boolean); } };
 })();</script>
+<script>window.__SAFE_MODE = true;</script>
 <script>/* 시작에 필요한 파일을 하나라도 못 받으면 눌러도 반응 없는 화면에 멈춘다. 그 파일을 다시 받은 뒤 알아서 다시 연다 (세 번까지). */
 (function(){var k='reopen:'+location.pathname,on=false;
 window.reopenPage=function(src){if(on)return true;
@@ -868,6 +869,7 @@ window.__SCREAM__="UklGRkhGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSRGAAAg/
    ========================================================= */
 
 let fastmode = true;
+const safemode = __SAFE_MODE;
 
 /* ---------- 0. helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -4833,6 +4835,16 @@ function woundAftermath(F, k) { // after the scream the eyes roll back, the jaw 
   if (F.rolled && k > 1.5 && !F.gasped) { F.gasped = true; SND.groan && SND.groan(fq); }
 }
 function separate(F, gentle) {
+	if (safemode) {
+		const parts = performCut(F.p, F.seam);
+		F.parts = parts; F.tSep = F.t;
+		for (const q of parts) {
+			q.fxArms = 'rest';
+			if (q.hasFace) {
+				setMood(q, 'cheer'); q.contort = 1; q.contortHold = G.time + 0.8;
+			}
+		}
+	} else {
   const p = F.p, c = G.cut; dropGash(F);
   if (F.kind === 'clean') F.oldExit = seamPointWorld(F, uAt(F, F.len - F.len/F.nSnip - 0.12), (0.02 + TOP)/2);
   const parts = performCut(p, F.seam);
@@ -4851,6 +4863,7 @@ function separate(F, gentle) {
   for (const q of parts) if (q !== fq && q.hasFace) { const qq = q; F.echo = { q: qq, at: F.t + rand(0.16, 0.3) }; } // the other piece is alive too
   if (!gentle) { SND.scream && SND.scream(fq); splashAt(F, 16); startFollow(F); }
   else { SND.rip && SND.rip(); SND.yelp && SND.yelp(fq, 1); splashAt(F, 8); startFollow(F); }
+  }
 }
 function splashAt(F, n) {
   for (const run of F.runs) { const pos = F.seamW(lerp(run.u0, run.u1, 0.5)); juiceBurst(pos, F.color, Math.ceil(n / F.runs.length), 1.2, 0.085 * Math.max(0.8, G.cut.sc)); }
@@ -4924,8 +4937,8 @@ function performCut(p, seam) {
   F.srcW = p.w; F.srcH = p.h; F.color = p.color; F.gapBase = SP ? SP.st.rigid : 0; F.tiltBase = SP ? SP.st.tilt : 0;
   const rootW = p.m.root.position.clone(), sc = p.sc, faces = SP && SP.faces ? SP.faces : tornFaces(p.face, parts, p.w, p.h);
   const out = parts.map((pt, i) => {
-    const q = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: p.color, block: p.block, isPart: true, canCut: andor(p.extras.golden,true,false), hasFace: andor(p.extras.golden,true,!!(faces[i] && faces[i].feats)), faceSpec: andor(p.extras.golden,null,faces[i] || null), faceMain: i === faces.main, side: pt.side, x0: pt.x0, y0: pt.y0, cut: andor(p.extras.golden,null,{ axis: seam.axis, k: seam.k, srcCells: p.cells, srcW: p.w, srcH: p.h, idx: i, texSeed: p.texSeed }), cutAt: G.time, drips: sl[i].drips, spurts: sl[i].spurts, texSeed: p.texSeed, seed: p.seed + i * 1.7, extras: p.extras });
-    buildModel(q, andor(p.extras.golden,null,{ geo: sl[i].geo, topTex: p.m.topTex, rest: SP ? SP.halves[i].rest : null })); if (!p.extras.golden) {
+    const q = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: andor(((!p.extras.golden) && safemode),"#808080",p.color), block: p.block, isPart: true, canCut: andor(p.extras.golden,true,false), hasFace: andor((p.extras.golden || safemode),true,!!(faces[i] && faces[i].feats)), faceSpec: andor((p.extras.golden || safemode),null,faces[i] || null), faceMain: i === faces.main, side: pt.side, x0: pt.x0, y0: pt.y0, cut: andor((p.extras.golden || safemode),null,{ axis: seam.axis, k: seam.k, srcCells: p.cells, srcW: p.w, srcH: p.h, idx: i, texSeed: p.texSeed }), cutAt: G.time, drips: andor((p.extras.golden || safemode),null,sl[i].drips), spurts: andor((p.extras.golden || safemode),null,sl[i].spurts), texSeed: p.texSeed, seed: p.seed + i * 1.7, extras: p.extras });
+    buildModel(q, andor((p.extras.golden || safemode),null,{ geo: sl[i].geo, topTex: p.m.topTex, rest: SP ? SP.halves[i].rest : null })); if (!(p.extras.golden || safemode)) {
 	if (SP) tornRide(q, SP, SP.halves[i]);
     if (sl[i].spurts.length) addStubs(q, sl[i].spurts.slice(0, 2));
     if (SP) splitGive(F, i, q); else tornRim(q, pt, p, seam.axis, seam.k, sl[i].loops, F.style);}
@@ -5164,9 +5177,9 @@ function binRestack() {
   hm.fill(BIN.sludgeY - 0.035);
   for (const it of BINS.items) {
     settlePose(it);
-    const age = binAge(it), rot = clamp((age - 3) / 8), sy = 1 - 0.25 * rot;
+    const age = binAge(it), rot = safemode ? 0 : clamp((age - 3) / 8), sy = 1 - 0.25 * rot;
     const pts = pieceSamples(it.p, it.k, it.pose.q, sy);
-    const sink = age >= 4 ? Math.min(0.5, 0.09 * (age - 3)) * TOP * it.k * 2 : 0; // the dead settle into the muck
+    const sink = age >= 4 && (!safemode) ? Math.min(0.5, 0.09 * (age - 3)) * TOP * it.k * 2 : 0; // the dead settle into the muck
     it.y = restOn(pts, it.pose.x, it.pose.z) - sink; it.pts = pts;
     hmStamp(pts, it.pose.x, it.y, it.pose.z);
     const r = it.p.m.root; r.position.set(it.pose.x, it.y, it.pose.z); r.quaternion.copy(it.pose.q); r.scale.set(it.k, it.k * sy, it.k);
@@ -5182,7 +5195,7 @@ function binCompact(maxTop) {
 }
 function binLook(it) {
   const p = it.p, m = p.m, age = binAge(it); if (!m) return;
-  const rot = clamp((age - 3) / 8), mud = new THREE.Color('#8a7a55'), mud2 = new THREE.Color('#5a4c33');
+  const rot = safemode ? 0 : clamp((age - 3) / 8), mud = new THREE.Color('#8a7a55'), mud2 = new THREE.Color('#5a4c33');
   m.capMat.color.setRGB(1, 1, 1).lerp(mud, rot * 0.62);
   m.sideMat.color.copy(m.col).multiplyScalar(0.8).lerp(mud2, rot * 0.7);
   m.armMat.color.copy(m.col).multiplyScalar(0.92).lerp(mud, rot * 0.65); m.limbMat.color.copy(m.col).multiplyScalar(0.55).lerp(mud2, rot * 0.7);
@@ -5191,17 +5204,17 @@ function binLook(it) {
     else addMold(p,it.ld+(p.seed*10|0)).material.opacity=clamp(.25+rot*1.1);
   }
   p.binAge = age; p.rot = rot;
-  if (p.hasFace) p.mood = age <= 1 ? 'beg' : age === 2 ? 'weak' : age === 3 ? 'faint' : binStage && rot >= .5 ? 'clouded' : 'dead';
+  if (p.hasFace) p.mood = safemode ? 'cheer' :(age <= 1 ? 'beg' : age === 2 ? 'weak' : age === 3 ? 'faint' : binStage && rot >= .5 ? 'clouded' : 'dead');
   p.tmpUntil = 0;
 }
 function animateBinItem(it, dt) {
   const p = it.p, m = p.m; if (!m) return; const t = G.time, age = binAge(it);
-  const amp = [0.14, 0.1, 0.05, 0.018][age] || 0;
+  const amp = safemode ? 0.14 :[0.14, 0.1, 0.05, 0.018][age] || 0;
   let rx = 0, rz = 0, by = 0, armMode = 'droop', legMode = 'limp';
-  if (age <= 3) {
+  if (age <= 3 || safemode) {
     rx = Math.sin(t * 6.1 + p.seed * 3) * amp; rz = Math.sin(t * 7.3 + p.seed) * amp * 0.8; by = Math.abs(Math.sin(t * 5 + p.seed)) * amp * 0.4;
-    if (p.hasFace) { armMode = age <= 1 ? 'beg' : age === 2 ? 'begSlow' : 'droop'; legMode = age <= 1 ? 'kick' : age === 2 ? 'kickSlow' : 'limp'; }
-    else { const sp = twitch(p, dt) * (age <= 1 ? 1 : 0.4); rx += sp * 0.16; by += sp * 0.04; }
+    if (p.hasFace) { armMode = age <= 1 || safemode ? 'beg' : age === 2 ? 'begSlow' : 'droop'; legMode = age <= 1 || safemode ? 'kick' : age === 2 ? 'kickSlow' : 'limp'; }
+    else { const sp = twitch(p, dt) * (age <= 1 || safemode ? 1 : 0.4); rx += sp * 0.16; by += sp * 0.04; }
   }
   m.body.position.y = by; m.body.rotation.set(rx, 0, rz);
   if (p.hasFace) { p.look = camera.position; poseArms(p, armMode, dt); poseLegs(p, legMode, dt); updateFace(p, dt); }
@@ -6295,7 +6308,7 @@ function startCutFx(p, seam) {
   F.ua = F.dir > 0 ? F.u0 : F.u1; F.len = F.u1 - F.u0;
   p.binFace = G.rescue ? (window.__binFace ?? ((Math.random() * 3) | 0)) : -1; p.crack = 0; // down in the bin each one takes it its own way
   splitStart(F);
-  if (fastmode) {
+  if (fastmode || safemode) {
 	F.kind = 'clean';
 	F.K = CUTK[F.kind];
     separate(F);
