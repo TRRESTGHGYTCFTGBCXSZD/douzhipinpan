@@ -758,6 +758,7 @@ body.inBin #count small,body.inBin #saved small{color:var(--worldMuted)}
   </div>
   <button class="primary" id="skiptofrontier" data-i18n="nextLevel">다음 레벨</button>
   <button class="primary" id="nextBtn" data-i18n="nextLevel">다음 레벨</button>
+  <button class="primary" id="retrybtn" data-i18n="nextLevel">Retry</button>
 </div></div>
 <div class="dialog open" id="titleDlg"><div class="card title-card">
   <img class="big-logo" viewBox="0 0 120 96" aria-hidden="true" src="potato.svg" />
@@ -884,7 +885,7 @@ const TAU = Math.PI * 2;
 function rngFrom(seed) { let a = (seed >>> 0) || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hash32(n) { n = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); n ^= n >>> 16; return n >>> 0; }
 function shuffled(arr, r) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function andor(a,b,c) { if (a) return b; return c; }
+function andor(a,b,c) { return a?b:c }
 const rand = (a, b) => a + Math.random() * (b - a);
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -4937,7 +4938,7 @@ function performCut(p, seam) {
   F.srcW = p.w; F.srcH = p.h; F.color = p.color; F.gapBase = SP ? SP.st.rigid : 0; F.tiltBase = SP ? SP.st.tilt : 0;
   const rootW = p.m.root.position.clone(), sc = p.sc, faces = SP && SP.faces ? SP.faces : tornFaces(p.face, parts, p.w, p.h);
   const out = parts.map((pt, i) => {
-    const q = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: andor(((!p.extras.golden) && safemode),"#808080",p.color), block: p.block, isPart: true, canCut: andor(p.extras.golden,true,false), hasFace: andor((p.extras.golden || safemode),true,!!(faces[i] && faces[i].feats)), faceSpec: andor((p.extras.golden || safemode),null,faces[i] || null), faceMain: i === faces.main, side: pt.side, x0: pt.x0, y0: pt.y0, cut: andor((p.extras.golden || safemode),null,{ axis: seam.axis, k: seam.k, srcCells: p.cells, srcW: p.w, srcH: p.h, idx: i, texSeed: p.texSeed }), cutAt: G.time, drips: andor((p.extras.golden || safemode),null,sl[i].drips), spurts: andor((p.extras.golden || safemode),null,sl[i].spurts), texSeed: p.texSeed, seed: p.seed + i * 1.7, extras: p.extras });
+    const q = newPiece({ cells: pt.cells, w: pt.w, h: pt.h, color: andor(((!p.extras.golden) && safemode),"#808080",p.color), block: p.block, isPart: !safemode, canCut: andor(p.extras.golden,true,false), hasFace: andor((p.extras.golden || safemode),true,!!(faces[i] && faces[i].feats)), faceSpec: andor((p.extras.golden || safemode),null,faces[i] || null), faceMain: i === faces.main, side: pt.side, x0: pt.x0, y0: pt.y0, cut: andor((p.extras.golden || safemode),null,{ axis: seam.axis, k: seam.k, srcCells: p.cells, srcW: p.w, srcH: p.h, idx: i, texSeed: p.texSeed }), cutAt: G.time, drips: andor((p.extras.golden || safemode),null,sl[i].drips), spurts: andor((p.extras.golden || safemode),null,sl[i].spurts), texSeed: p.texSeed, seed: p.seed + i * 1.7, extras: p.extras });
     buildModel(q, andor((p.extras.golden || safemode),null,{ geo: sl[i].geo, topTex: p.m.topTex, rest: SP ? SP.halves[i].rest : null })); if (!(p.extras.golden || safemode)) {
 	if (SP) tornRide(q, SP, SP.halves[i]);
     if (sl[i].spurts.length) addStubs(q, sl[i].spurts.slice(0, 2));
@@ -5042,6 +5043,7 @@ function updateBin(dt) {
 }
 function binKick(a) { BIN.wobbleV += a * 40; BIN.wobAxis = Math.random() * TAU; }
 function updateFlies(dt, open) {
+	if (safemode) return;
   let rotten = 0;
   for (const it of BINS.items) if (binAge(it) >= FLY_AGE) rotten++;
   for (const ld of BINS.sludgeDates) if (G.clock - ld >= FLY_AGE) rotten++;
@@ -5405,9 +5407,10 @@ function leaveBeat() {
 function showClear() {
   G.clearShown = true;
   if (!G.picture.saved) gameText.bind($('#clearSub'), 'saveUnconfirmed', { level: G.level });
-  $('#skiptofrontier').hidden = G.level-1 < G.frontier
+  $('#skiptofrontier').hidden = G.level+1 >= G.frontier
   gameText.bind($('#skiptofrontier'), 'continueLevel', { level: G.frontier });
   gameText.bind($('#nextBtn'), 'nextLevel', { level: G.frontier });
+  gameText.bind($('#retrybtn'), 'restart', { level: G.frontier });
   $('#clearDlg').classList.add('open'); SND.fanfare && SND.fanfare();
   sparkBurst(V3(0, BOARD.surf, 0), 18, INSET / 2, 0.55);
 }
@@ -9062,6 +9065,7 @@ $('#arcadeFace').addEventListener('click', () => {
 });
 $('#skiptofrontier').addEventListener('click', () => { SND.unlock(); SND.ui(); nextLevel(); });
 $('#nextBtn').addEventListener('click', () => { SND.unlock(); SND.ui(); nextLevel(G.level + 1); });
+$('#retrybtn').addEventListener('click', () => { SND.unlock(); SND.ui(); nextLevel(G.level); });
 document.addEventListener('keydown', e => { if (PaperDoor.inside) { if(e.key==='Escape') PaperDoor.out(); return; } if (e.key === 'Escape') { if ($('#pickDlg').classList.contains('open')) closePicker(); else if (G.paused) resumeGame(); else pauseGame(); } });
 
 function readRecord(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }

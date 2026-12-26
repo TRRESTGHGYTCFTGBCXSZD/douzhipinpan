@@ -230,24 +230,46 @@ window.__PuzzBinCustom__ = [
 ]
 window.__PuzzZenaRealm__ = [
 	{
-		size:8,
+		size:{x:3,y:3},
 		blocks:[
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
-			{shape:"1",cuttable:true},
+			{shape:"111/111/111",cuttable:false,zena:"both"},
 		],
 		cuts:0,
 		diff:1,
-		norma:2,
-		name:"The beginnings inside bin"
+		name:"The beginnings, with Zena"
+	},
+	{
+		size:{x:5,y:5},
+		blocks:[
+			{shape:"111110/111110/111110/011110/011111/000001",cuttable:false,zena:"both"},
+		],
+		cuts:4,
+		diff:1,
+		name:"The Outside? What do you mean?"
+	},
+	{
+		size:{x:5,y:5},
+		blocks:[
+			{shape:"010/111/010",cuttable:false,zena:"both"},
+			{shape:"1",cuttable:true,zena:"red"},
+			{shape:"1",cuttable:true,zena:"red"},
+			{shape:"1",cuttable:true,zena:"red"},
+			{shape:"1",cuttable:true,zena:"red"},
+			{shape:"11/11",cuttable:true,zena:"red"},
+			{shape:"11/11",cuttable:true,zena:"red"},
+			{shape:"11/11",cuttable:true,zena:"red"},
+			{shape:"11/11",cuttable:true,zena:"red"},
+			{shape:"1",cuttable:true,zena:"blue"},
+			{shape:"1",cuttable:true,zena:"blue"},
+			{shape:"1",cuttable:true,zena:"blue"},
+			{shape:"1",cuttable:true,zena:"blue"},
+			{shape:"11/11",cuttable:true,zena:"blue"},
+			{shape:"11/11",cuttable:true,zena:"blue"},
+			{shape:"11/11",cuttable:true,zena:"blue"},
+			{shape:"11/11",cuttable:true,zena:"blue"},
+		],
+		cuts:4,
+		diff:1,
+		name:"Not Too Close"
 	},
 ]
