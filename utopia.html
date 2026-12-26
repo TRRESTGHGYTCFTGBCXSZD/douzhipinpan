@@ -2,13 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<script>/* 그림 지킴이. 폰은 다른 앱에 갔다 오거나 메모리가 모자라면 GPU를 다시 켜는데, 그때 2D 캔버스에 그려 둔 그림이 전부 지워진다.
-   바닥이나 블록이 까맣게 나오고 얼굴이 사라지던 이유다. 안드로이드는 willReadFrequently로 막히지만 아이폰은 그 캔버스도 지우고,
-   그 순간의 getImageData는 오류 없이 빈 그림을 준다. 그래서 다 그린 그림은 픽셀을 떠 두었다가, 지워지면 캔버스를 도로 채우고
-   GPU에도 떠 둔 것을 올린다. 지워지지 않으면 아무것도 바꾸지 않는다. 게임 코드는 이걸 몰라도 된다. 모든 게임에 같은 코드가 들어 있다. */
+<script>/* 그림 복구. 게임의 텍스처 사본과 같은 픽셀을 사용하고 변경된 캔버스만 나눠 저장한다. */
 (function () {
   var C = window.CanvasRenderingContext2D, E = window.HTMLCanvasElement;
-  if (!C || !E || !window.WeakRef || window.__pictures) return;
+  if (!C || !E || window.__pictures) return;
   var P = C.prototype, open = E.prototype.getContext, read = P.getImageData, put = P.putImageData, fill = P.fillRect, draw = P.drawImage;
   var SLICE = 262144, CPU = { willReadFrequently: true };
   var all = [], due = [], loose = [], work = null, beat = 1, timer = 0, webgl = false, probe = tool(300), desk = tool(1, CPU);
@@ -33,6 +30,7 @@
     return out;
   }
   function pixels(s) {
+    if (s.shared) return s.shared;
     if (s.px) return s.px;
     var d = new Uint32Array(s.w * s.h), at = 0;
     s.zip.forEach(function (p) {
@@ -42,10 +40,77 @@
     });
     return new ImageData(new Uint8ClampedArray(d.buffer), s.w, s.h);
   }
-  function forget(s) { s.px = s.zip = null; }
-  function has(s) { return !!s && !s.off && !!(s.px || s.zip); }
+  // Only one unfinished copy. Never combine rows from two versions of a picture.
+  var partial = null, resumeCopy = 0;
+  var BUDGET = 262144, STEP = 131072, MAX = 4300000;
+  // In older engines keep only a small, bounded set of recently painted canvases.
+  // Remove *every* queue reference on eviction. A live texture owns its ImageData.
+  var weak = typeof window.WeakRef === 'function', pinned = 0;
+  var MAX_PINS = 48, PIN_AREA = 3 * 1024 * 1024;
+  function ref(value) {
+    return weak ? new WeakRef(value) : { deref: function () { return value; } };
+  }
+  function unpin(s) {
+    if (weak || !s || !s.registered) return;
+    function drop(a) { var i = a.indexOf(s.cv); if (i >= 0) a.splice(i, 1); }
+    drop(all); drop(due); drop(loose); cancel(s);
+    pinned -= s.charge; s.registered = s.waiting = s.queued = false;
+  }
+  function register(s) {
+    if (weak || s.registered) return true;
+    var cv = s.cv.deref(), area = cv.width * cv.height;
+    if (!area || area > PIN_AREA) return false;
+    while (all.length && (all.length >= MAX_PINS || pinned + area > PIN_AREA)) {
+      unpin(all[0].deref().__pic);
+    }
+    s.charge = area; pinned += area; s.registered = true; all.push(s.cv);
+    return true;
+  }
 
-  /* ── 뜨기 ── */
+  // Protect a small edit between the last completed copy and the next timer.
+  // Read only the changed rectangle after drawing, including the actual clip.
+  // Never mutate a buffer an earlier texture has taken ownership of.
+  function noteRect(s, c, a, edits) {
+    if (!edits || edits.length >= 4 || !c.getTransform ||
+        c.globalCompositeOperation !== 'source-over' || c.shadowBlur ||
+        c.shadowOffsetX || c.shadowOffsetY || (c.filter && c.filter !== 'none')) return;
+    try {
+      var t = c.getTransform();
+      if (t.a !== 1 || t.b || t.c || t.d !== 1 || t.e || t.f) return;
+      var x = +a[0], y = +a[1], w = +a[2], h = +a[3];
+      if (!(w > 0 && h > 0)) return;
+      var u = Math.max(0, Math.floor(x)), v = Math.max(0, Math.floor(y));
+      w = Math.min(s.w, Math.ceil(x + w)) - u; h = Math.min(s.h, Math.ceil(y + h)) - v;
+      if (!(w > 0 && h > 0 && w * h + (edits.area || 0) <= 65536)) return;
+      var d = grab(s, c.canvas, u, v, w, h);
+      edits.push({ x: u, y: v, d: d });
+      edits.area = (edits.area || 0) + w * h;
+      s.edits = edits;
+    } catch (e) {}
+  }
+  function restoreEdits(s, cv) {
+    if (!s.edits || !has(s) || s.w !== cv.width || s.h !== cv.height) return;
+    var c = s.c.deref();
+    if (!c) return;
+    // The base plus these patches describes the whole image. No other drawing
+    // commands can have intervened: touch() invalidates this list on every draw.
+    try {
+      put.call(c, pixels(s), 0, 0);
+      s.edits.forEach(function (p) { put.call(c, p.d, p.x, p.y); });
+    } catch (e) {}
+  }
+
+  function cancel(s) {
+    if (partial && partial.s === s) partial = null;
+    if (work && work.s === s) work = null;
+  }
+  function forget(s) {
+    cancel(s);
+    s.edits = s.px = s.zip = s.shared = s.marks = null;
+  }
+  function has(s) { return !!s && !s.off && !!(s.px || s.zip || s.shared); }
+
+  /* ── 확인 위치는 그림별로 기억한다. 투명한 테두리밖에 없는 구역도 검정으로 덮이는지 확인한다. ── */
   function grab(s, cv, x, y, w, h) { // 화면에 붙은 캔버스는 바로 읽으면 크롬이 느린 방식으로 바꿔 버려서, 옮겨 그린 뒤에 읽는다
     if (s.cpu) return read.call(s.c.deref(), x, y, w, h);
     desk.canvas.width = w; desk.canvas.height = h; draw.call(desk, cv, x, y, w, h, 0, 0, w, h);
@@ -57,42 +122,159 @@
     for (i = 3; i < n; i += 4) if (d[i]) return i;
     return -1;
   }
-  function blank(s, cv) { // 칠해져 있던 점이 비었으면 그림이 지워진 것이다
-    try { return !grab(s, cv, s.at % s.w, Math.floor(s.at / s.w), 1, 1).data[3]; } catch (e) { return false; }
+  function landmarks(d, at) {
+    var a = d.data, w = d.width, h = d.height, marks = [];
+    function add(i) {
+      var p = i * 4;
+      marks.push(i, a[p], a[p+1], a[p+2], a[p+3]);
+    }
+    if (at >= 0) add(at);
+    for (var y = 0; y < 3; y++) for (var x = 0; x < 3; x++) {
+      var best = -1, opacity = -1;
+      // Choose a visible point in each cell where possible. Bound work for sparse faces.
+      for (var j = 0; j < 25; j++) {
+        var k = (j + 12) % 25;
+        var col = Math.floor((x * 5 + k % 5 + 0.5) * w / 15);
+        var row = Math.floor((y * 5 + Math.floor(k / 5) + 0.5) * h / 15);
+        var p = row * w + col, alpha = a[p * 4 + 3];
+        if (alpha > opacity) { best = p; opacity = alpha; }
+        if (alpha === 255) break;
+      }
+      if (best !== at) add(best);
+    }
+    return marks;
+  }
+  function damaged(s, cv) {
+    if (!has(s) || s.dirty || cv.width !== s.w || cv.height !== s.h) return false;
+    var m = s.marks;
+    try {
+      for (var i = 0; i < m.length; i += 5) {
+        var a = grab(s, cv, m[i] % s.w, Math.floor(m[i] / s.w), 1, 1).data;
+        if (Math.abs(a[3] - m[i+4]) > 1) return true;
+        // A black opaque tile still has alpha 255. Allow rounding in premultiplied colors.
+        if (a[3] > 127 && (Math.abs(a[0]-m[i+1]) > 3 || Math.abs(a[1]-m[i+2]) > 3 ||
+            Math.abs(a[2]-m[i+3]) > 3)) return true;
+      }
+    } catch (e) { return false; }
+    return false;
   }
   function wiped() { // 미리 칠해 둔 캔버스가 비었으면 그 사이에 GPU가 다시 켜진 것이다
     if (read.call(probe, 9, 9, 1, 1).data[3]) return false;
     fill.call(probe, 0, 0, 300, 300); return true;
   }
-  function copy(s, cv) {
-    s.dirty = false; var w = cv.width, h = cv.height, d, at;
-    if (!w || !h || w * h > 4300000) { forget(s); return; }
-    try { d = grab(s, cv, 0, 0, w, h); } catch (e) { forget(s); s.off = true; desk = tool(1, CPU); return; } // 다른 사이트 그림이 섞인 캔버스는 못 읽는다
-    at = painted(d.data);
-    if (at < 0 && has(s) && wiped()) { heal(); return; } // 비운 게 아니라 지워진 것
-    forget(s); if (at < 0) return;
-    s.px = d; s.at = (at - 3) / 4; s.w = w; s.h = h; s.born = beat; if (!s.hard) loose.push(s);
+  function save(s, d, shared) {
+    var at = painted(d.data);
+    if (at < 0 && s.edits) {
+      restoreEdits(s, s.cv.deref());
+      // The partial read was lost. Keep the intact base and edits for the next pass.
+      return;
+    }
+    s.dirty = false; s.n++; s.busy = 0;
+    if (at < 0 && has(s) && !s.cleared && wiped()) { heal(); return; }
+    forget(s);
+    if (at < 0) return;
+    s.at = (at - 3) / 4; s.w = d.width; s.h = d.height;
+    s.marks = landmarks(d, s.at); s.born = beat;
+    if (shared) { s.shared = d; return; }
+    s.px = d;
+    if (!s.hard && !s.waiting) { s.waiting = true; loose.push(s.cv); }
   }
-  function flush(force) { // 새로 만든 텍스처는 바로 다음 박자에, 덧그리는 것은 손이 멈춘 뒤에, 매 프레임 그리던 것은 완전히 멈춘 뒤에 뜬다
-    var rest = [], room = 3000000;
-    due.forEach(function (s) {
-      var cv = s.cv.deref(), still = beat - s.seen; if (!cv || s.off || !s.dirty) return;
-      if (!force && (room < 0 || still < (!s.n && !cv.isConnected ? 1 : s.busy > 40 ? 12 : Math.min(3 + s.n * 2, 20)))) { if (still < 2) s.busy++; rest.push(s); return; }
-      room -= cv.width * cv.height; s.n++; s.busy = 0; copy(s, cv);
+  // keepPixels owns the immutable ImageData after upload. Share only a finished, current version.
+  function take(cv) {
+    var s = cv.__pic, d;
+    if (!s || s.off || cv.width * cv.height > MAX) return null;
+    if (s.edits) restoreEdits(s, cv);
+    if (s.dirty || !has(s) || cv.width !== s.w || cv.height !== s.h) {
+      d = read.call(cv.getContext('2d'), 0, 0, cv.width, cv.height);
+      save(s, d, true);
+      if (!has(s)) return d;
+    }
+    // If reading during a reset recovered a previous backup, hand over the repaired data.
+    d = pixels(s);
+    cancel(s); s.shared = d; s.zip = s.px = null;
+    return d;
+  }
+  // Small finished face textures can be lost before the first timer or first GPU upload.
+  function prime(cv) {
+    var s = cv.__pic;
+    if (!s || s.off || !s.dirty || cv.width * cv.height > 131072) return;
+    try { save(s, grab(s, cv, 0, 0, cv.width, cv.height), false); } catch (e) {}
+  }
+  function copyRows(s, cv, room, deadline) {
+    var w = cv.width, h = cv.height, n = w * h, d, rows, used = 0;
+    if (!w || !h || n > MAX || w > STEP) { forget(s); s.dirty = false; return 0; }
+    try {
+      if (n <= STEP) {
+        if (n > room) return 0;
+        save(s, grab(s, cv, 0, 0, w, h), false);
+        return n;
+      }
+      if (partial && partial.s !== s) return 0;
+      if (!partial) partial = { s: s, y: 0, data: s.c.deref().createImageData(w, h) };
+      do {
+        rows = Math.min(h - partial.y, Math.floor(Math.min(room - used, STEP) / w));
+        if (!rows) break;
+        d = grab(s, cv, 0, partial.y, w, rows);
+        partial.data.data.set(d.data, partial.y * w * 4);
+        used += w * rows; partial.y += rows;
+        if (partial.y === h) {
+          d = partial.data; partial = null; save(s, d, false); break;
+        }
+      } while (performance.now() < deadline);
+    } catch (e) {
+      forget(s); s.dirty = false; s.off = true; desk = tool(1, CPU);
+    }
+    return used;
+  }
+  function flush(force, follow) {
+    var rest = [], room = BUDGET, deadline = performance.now() + 3, pending = false;
+    // Hiding a tab must not force a full read of every canvas. Finish small changes first.
+    if (force) due.sort(function (a,b) {
+      var x = a.deref(), y = b.deref();
+      return (x ? x.width * x.height : 0) - (y ? y.width * y.height : 0);
+    });
+    due.forEach(function (r) {
+      var cv = r.deref(), s = cv && cv.__pic;
+      if (!s) return;
+      if (s.off || !s.dirty) { s.queued = false; return; }
+      var still = beat - s.seen;
+      var wait = !s.n && !cv.isConnected ? 1 : s.busy > 40 ? 12 : Math.min(3 + s.n * 2, 20);
+      if (!force && still < wait) {
+        if (!follow && still < 2) s.busy++;
+      } else {
+        if (room > 0 && performance.now() < deadline) room -= copyRows(s, cv, room, deadline);
+        if (s.dirty) pending = true;
+      }
+      if (s.dirty) rest.push(r); else s.queued = false;
     });
     due = rest;
+    if (pending && !document.hidden && !resumeCopy) {
+      resumeCopy = setTimeout(function () {
+        resumeCopy = 0;
+        if (!document.hidden) flush(false, true);
+      }, 16);
+    }
+    return BUDGET - room;
   }
-  function tick() { // 0.15초에 한 번. 화면이 끊기지 않게 조금씩만 한다
-    beat++; flush();
-    var room = 2, i, s, v, z;
-    while (room > 0) {
+  function tick() {
+    beat++;
+    if (partial && !partial.s.cv.deref()) partial = null;
+    var room = 1, i, s, v, z, cv, deadline = performance.now() + 3;
+    if (!document.hidden) flush();
+    // Leave room for compression even when fresh textures arrive every tick.
+    while (room > 0 && performance.now() < deadline) {
       for (i = 0; !work && i < loose.length; i++) {
-        s = loose[i];
-        if (!s.px || !s.cv.deref()) loose.splice(i--, 1);
-        else if (beat - s.born > 11) { loose.splice(i, 1); work = { s: s, px: s.px, d: new Uint32Array(s.px.data.buffer), at: 0, out: [], size: 0 }; }
+        cv = loose[i].deref(); s = cv && cv.__pic;
+        if (!s || !s.px || s.hard) {
+          if (s) s.waiting = false;
+          loose.splice(i--, 1);
+        } else if (!s.dirty && beat - s.born > 11) {
+          loose.splice(i, 1); s.waiting = false;
+          work = { s: s, px: s.px, d: new Uint32Array(s.px.data.buffer), at: 0, out: [], size: 0 };
+        }
       }
       if (!work) break;
-      if (work.s.px !== work.px) { work = null; continue; } // 그 사이에 다시 그렸다
+      if (work.s.px !== work.px || !work.s.cv.deref()) { work = null; continue; }
       v = work.d.subarray(work.at, work.at + SLICE); z = pack(v) || v.slice();
       work.out.push(z); work.size += z.length; work.at += SLICE; room -= Math.max(0.1, v.length / SLICE);
       if (work.at < work.d.length) continue;
@@ -101,24 +283,57 @@
     }
     if (!due.length && !loose.length && !work) { clearInterval(timer); timer = 0; }
   }
-  function touch(s) {
-    s.seen = beat; if (s.dirty) return;
-    s.dirty = true; due.push(s); if (!timer) timer = setInterval(tick, 150);
+  function touch(s, kind) {
+    s.edits = null;
+    if (!weak && !register(s)) { forget(s); return; }
+    cancel(s);
+    if (!s.dirty) s.cleared = false;
+    if (kind === 'clearRect' || kind === 'reset') s.cleared = true;
+    s.seen = beat; s.dirty = true;
+    if (!s.queued) { s.queued = true; due.push(s.cv); }
+    if (!timer) timer = setInterval(tick, 150);
   }
-
-  /* ── 되돌리기 ── */
+  function repair(cv) {
+    var s = cv.__pic, c = s.c.deref();
+    if (!c || !has(s) || cv.width !== s.w || cv.height !== s.h) return;
+    try {
+      // Do not overlay a new drawing with an older picture. Explicit clears must stay clear.
+      if (s.dirty) {
+        if (s.edits) { restoreEdits(s, cv); return; }
+        if (s.cleared || painted(grab(s, cv, 0, 0, s.w, s.h).data) >= 0) return;
+      } else if (!damaged(s, cv)) return;
+      put.call(c, pixels(s), 0, 0);
+    } catch (e) {}
+  }
   function heal() {
+    partial = null;
     all = all.filter(function (r) {
-      var cv = r.deref(), s, c; if (!cv) return false;
-      s = cv.__pic; c = s.c.deref();
-      if (c && has(s) && cv.width === s.w && cv.height === s.h) try {
-        if (s.dirty ? painted(grab(s, cv, 0, 0, s.w, s.h).data) < 0 : blank(s, cv)) put.call(c, pixels(s), 0, 0);
-      } catch (e) { }
-      return true;
+      var cv = r.deref(); if (!cv) return false;
+      repair(cv); return true;
     });
     fill.call(probe, 0, 0, 300, 300);
   }
   function look() { if (!document.hidden && wiped()) heal(); }
+  // A phone can drop only some canvases while the probe survives. Coalesce resume signals.
+  var checking = 0, checkAt = 0;
+  function checkBatch() {
+    checking = 0;
+    if (document.hidden) return;
+    var stop = performance.now() + 3;
+    while (checkAt < all.length) {
+      var cv = all[checkAt++].deref();
+      if (cv && (!cv.__pic.dirty || cv.__pic.edits)) repair(cv);
+      if (performance.now() >= stop) { checking = setTimeout(checkBatch, 16); break; }
+    }
+  }
+  function wake() {
+    if (document.hidden) return;
+    // Discard a partly read frame across a possible context change.
+    partial = null;
+    if (wiped()) { heal(); return; }
+    if (!checking) { checkAt = 0; checking = setTimeout(checkBatch, 0); }
+  }
+
 
   /* ── 게임이 쓰는 함수에 끼어들기 ── */
   E.prototype.getContext = function (type, o) {
@@ -128,22 +343,32 @@
     var c = o || this.isConnected ? open.apply(this, arguments) : open.call(this, type, CPU), a;
     if (!c) return c;
     a = c.getContextAttributes && c.getContextAttributes();
-    this.__pic = c.__pic = { cv: new WeakRef(this), c: new WeakRef(c), cpu: !!(a && a.willReadFrequently), px: null, zip: null, at: 0, w: 0, h: 0, born: 0, n: 0, seen: 0, busy: 0, dirty: false, off: false, hard: false };
-    all.push(new WeakRef(this)); if (all.length % 200 === 0) all = all.filter(function (r) { return r.deref(); });
+    this.__pic = c.__pic = { cv: ref(this), c: ref(c), cpu: !!(a && a.willReadFrequently), px: null, zip: null, shared: null, marks: null, queued: false, waiting: false, cleared: false, at: 0, w: 0, h: 0, born: 0, n: 0, seen: 0, busy: 0, dirty: false, off: false, hard: false };
+    if (weak) { all.push(this.__pic.cv); if (all.length % 200 === 0) all = all.filter(function (r) { return r.deref(); }); }
     return c;
   };
   ['fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText', 'drawImage', 'putImageData', 'reset'].forEach(function (k) {
     var f = P[k]; if (!f) return;
-    P[k] = function () { var s = this.__pic; if (s && !s.off) touch(s); return f.apply(this, arguments); };
+    P[k] = function () {
+      var s = this.__pic, edits;
+      if (s && !s.off) {
+        if (k === 'fillRect' && has(s) && (!s.dirty || !s.cleared)) edits = s.dirty ? s.edits : [];
+        touch(s, k);
+      }
+      var result = f.apply(this, arguments);
+      if (edits) noteRect(s, this, arguments, edits);
+      return result;
+    };
   });
   ['width', 'height'].forEach(function (k) { // 크기를 새로 넣으면 캔버스가 비워진다
     var d = Object.getOwnPropertyDescriptor(E.prototype, k); if (!d || !d.set) return;
-    Object.defineProperty(E.prototype, k, { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) { d.set.call(this, v); if (this.__pic) forget(this.__pic); } });
+    Object.defineProperty(E.prototype, k, { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) { d.set.call(this, v); if (this.__pic) { unpin(this.__pic); forget(this.__pic); this.__pic.hard = false; } } });
   });
   P.getImageData = function (x, y, w, h) {
     var s = this.__pic;
-    if (arguments.length === 4 && has(s) && !s.dirty && !x && !y && w === s.w && h === s.h && blank(s, this.canvas))
-      return s.px ? new ImageData(new Uint8ClampedArray(s.px.data), w, h) : pixels(s);
+    if (s && s.edits) restoreEdits(s, this.canvas);
+    if (arguments.length === 4 && has(s) && !s.dirty && !x && !y && w === s.w && h === s.h && damaged(s, this.canvas))
+      return s.zip ? pixels(s) : new ImageData(new Uint8ClampedArray(pixels(s).data), w, h);
     return read.apply(this, arguments);
   };
   [window.WebGLRenderingContext, window.WebGL2RenderingContext].forEach(function (G) {
@@ -151,7 +376,8 @@
       var f = G.prototype[k];
       G.prototype[k] = function () {
         var n = arguments.length - 1, cv = arguments[n], s = cv && cv.__pic;
-        if (has(s) && !s.dirty && blank(s, cv)) arguments[n] = pixels(s);
+        if (s && s.edits) restoreEdits(s, cv);
+        if (has(s) && !s.dirty && damaged(s, cv)) arguments[n] = pixels(s);
         return f.apply(this, arguments);
       };
     });
@@ -159,10 +385,11 @@
 
   window.addEventListener('webglcontextrestored', function () { heal(); setTimeout(look, 1000); }, true); // 게임보다 먼저 받아서, 텍스처를 다시 올리기 전에 채운다
   window.addEventListener('contextrestored', heal, true); // 크롬이 화면의 2D 캔버스에 주는 신호
-  window.addEventListener('pageshow', look); window.addEventListener('focus', look);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(true); else look(); });
+  window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { partial = null; flush(true); } else wake(); });
   setInterval(function () { if (!webgl) look(); }, 2500); // 아이폰은 2D 게임에 GPU가 다시 켜졌다고 알려 주지 않는다
-  window.__pictures = { heal: heal, flush: flush, pixels: pixels, list: function () { return all.map(function (r) { return r.deref(); }).filter(Boolean); } };
+  window.__pictures = { mode: weak ? 'weak' : 'bounded', heal: heal, flush: flush, pixels: pixels,
+    take: take, prime: prime, handedOff: function (cv) { if (!weak) unpin(cv.__pic); }, list: function () { return all.map(function (r) { return r.deref(); }).filter(Boolean); } };
 })();</script>
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -14771,12 +14998,21 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // Texture canvases live in CPU memory so a GPU restart cannot wipe them.
 function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; }
 function keepPixels(t) {
-  t.onUpdate = () => { t.onUpdate = null; const c = t.image; if (!c || !c.getContext) return; try { t.image = c.getContext('2d').getImageData(0, 0, c.width, c.height); } catch (e) { } };
+  t.onUpdate = () => {
+    const c = t.image;
+    if (!c || !c.getContext) { t.onUpdate = null; return; }
+    try {
+      t.image = window.__pictures?.take?.(c) || c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      window.__pictures?.handedOff(c);
+      t.onUpdate = null;
+    } catch (e) { /* Leave the canvas available for the next upload. */ }
+  };
   return t;
 }
 let MAX_ANISO = 4;
 function canvasTex(w, h, draw, o = {}) {
   const c = makeCanvas(w, h); draw(c.getContext('2d'), w, h);
+  if (o.face) window.__pictures?.prime?.(c);
   const t = new THREE.CanvasTexture(c);
   if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = o.aniso || Math.min(4, MAX_ANISO);
@@ -15671,7 +15907,7 @@ function drawFace(c, mood, blink, fv = 0) {
 }
 function faceMat(mood, blink, fv = 0) {
   const key = mood + (blink ? '_b' : '') + (fv & 1 ? '_t' : ''); if (faceCache.has(key)) return faceCache.get(key);
-  const tex = canvasTex(256, 256, (c) => { drawFace(c, mood, blink, fv & 1); clearFaceBorder(c); }, { aniso: 8 });
+  const tex = canvasTex(256, 256, (c) => { drawFace(c, mood, blink, fv & 1); clearFaceBorder(c); }, { aniso: 8, face: true });
   const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   faceCache.set(key, m); return m;
 }
@@ -18352,7 +18588,7 @@ function drawSmears() {
   const cv=SMEAR.canvas;
   cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
   for (const sm of SMEAR.list) paintPickup(sm,1,!!G.rescue);
-  SMEAR.tex.needsUpdate=true;
+  window.__pictures?.prime(cv); SMEAR.tex.needsUpdate=true;
 }
 function addSmear(ci,mark) {
   SMEAR.list.push(mark || {ci,s:Math.floor(Math.random()*1e9),ld:G.clock});
@@ -18362,7 +18598,7 @@ function addSmear(ci,mark) {
 function wetContact(F,i,pressure) {
   if (!F.wet || F.wet.i!==i) {
     const cv=SMEAR.under, c=cv.getContext('2d');
-    c.clearRect(0,0,cv.width,cv.height); c.drawImage(SMEAR.canvas,0,0);
+    c.clearRect(0,0,cv.width,cv.height); c.drawImage(SMEAR.canvas,0,0); window.__pictures?.prime(cv);
     const s=hash32((F.p.texSeed||1)+G.clock*307+i*37+Math.floor(G.time*97))|0;
     F.wet={i,mark:{ci:F.color,s,ld:G.clock},rusty:F.kind==='rusty',start:F.t,from:0,to:0,at:F.t,amount:0,step:0};
   }
@@ -18380,7 +18616,7 @@ function spreadPickup(F,w) {
   w.step=step;
   const cv=SMEAR.canvas, c=cv.getContext('2d');
   c.clearRect(0,0,cv.width,cv.height); c.drawImage(SMEAR.under,0,0);
-  paintPickup(w.mark,w.amount,w.rusty); SMEAR.tex.needsUpdate=true;
+  paintPickup(w.mark,w.amount,w.rusty); window.__pictures?.prime(cv); SMEAR.tex.needsUpdate=true;
 }
 // Reusable, in the scissors' local frame. A film between the edges narrows
 // at the neck, parts, and pulls back to a bead on each side.
@@ -22825,15 +23061,53 @@ let lost = false;
 function showReload() { $('#reload').style.display = 'block'; }
 function hideReload() { $('#reload').style.display = 'none'; }
 $('#reload').addEventListener('click', () => location.reload());
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; SND.suspend(); setTimeout(() => { if (lost && !document.hidden) showReload(); }, 3000); });
+// r128 registers a disposal listener for each uploaded geometry. Release the old
+// renderer's bindings while its context is lost, before it attaches new ones.
+// Dispatch the lifecycle event only. Keep the scene and its CPU arrays intact.
+function releaseLostBindings() {
+  const seen = new Set();
+  function release(resource) {
+    if (!resource || seen.has(resource)) return;
+    seen.add(resource);
+    resource.dispatchEvent({ type: 'dispose' });
+  }
+  function material(m) {
+    if (!m || seen.has(m)) return;
+    for (const field of ['map','alphaMap','normalMap','bumpMap','roughnessMap','metalnessMap','emissiveMap','aoMap','lightMap']) release(m[field]);
+    release(m);
+  }
+  function unbind(o) {
+    if (o.isInstancedMesh) release(o);
+    release(o.geometry);
+    if (Array.isArray(o.material)) o.material.forEach(material);
+    else material(o.material);
+  }
+  scene.traverse(unbind);
+  for (const m of faceCache.values()) material(m);
+  for (const m of fleshCache.values()) material(m);
+  for (const m of ENV_USERS) material(m);
+  for (const m of wetInks.values()) material(m);
+  material(tearGlass); material(dotMaterial);
+  release(envRT);
+}
+
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; SND.suspend(); releaseLostBindings(); setTimeout(() => { if (lost && !document.hidden) showReload(); }, 3000); });
 canvas.addEventListener('webglcontextrestored', () => {
   lost = false; hideReload();
-  ENV = bakedEnv||buildEnv(); for (const m of [BIN.steel, BIN.steelLid, BIN.innerMat, BIN.sludgeMat, BIN.winMat, ...ENV_USERS, ...(binStage?.ENV_USERS || [])]) { if (m) { m.envMap = ENV; m.needsUpdate = true; } }
+  const lostEnv = ENV; envRT = null;
+  ENV = bakedEnv||buildEnv(); for (const m of [BIN.steel, BIN.steelLid, BIN.innerMat, BIN.sludgeMat, BIN.winMat, tearGlass, dotMaterial, ...wetInks.values(), ...ENV_USERS, ...(binStage?.ENV_USERS || [])]) { if (m) { m.envMap = ENV; m.needsUpdate = true; } }
   for (const scissors of [SCI_C,SCI_R]) if (scissors) scissors.traverse(o => { if (o.material && o.material.envMap) { o.material.envMap = ENV; o.material.needsUpdate = true; } });
-  scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; if (m.map) m.map.needsUpdate = true; }); });
+  scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.envMap === lostEnv) m.envMap = ENV; m.needsUpdate = true; if (m.map) m.map.needsUpdate = true; }); });
   for (const m of faceCache.values()) { m.needsUpdate = true; if (m.map) m.map.needsUpdate = true; }
   for (const m of fleshCache.values()) { m.needsUpdate = true; if (m.map) m.map.needsUpdate = true; if (m.bumpMap) m.bumpMap.needsUpdate = true; if (m.envMap) m.envMap = ENV; }
-  resize(); SND.resume();
+  // Rebuilding an unchanged layout would reshuffle the bin and reset a moving camera.
+  const size = renderer.getSize(new THREE.Vector2());
+  if (size.x === stageEl.clientWidth && size.y === stageEl.clientHeight &&
+      renderer.getPixelRatio() === Math.min(window.devicePixelRatio || 1, 2)) {
+    renderer.setViewport(0, 0, size.x, size.y);
+    renderer.render(scene, camera);
+  } else resize();
+  SND.resume();
 });
 
 /* ---------- 23. boot + loop ---------- */
