@@ -15370,8 +15370,8 @@ const MOODS_ZENA = {
   dizzy: { pupils: 'normal', brows: 'happy', eyelids: 'raised', mouth: 'smiley', },
   // cut and discarded
   pain: { pupils: 'normal', brows: 'happy', eyelids: 'raised', mouth: 'smiley', },
-  strain: { pupils: 'normal', brows: 'happy', eyelids: 'raised', mouth: 'smiley', },
-  agony: { pupils: 'normal', brows: 'happy', eyelids: 'raised', mouth: 'smiley', },
+  strain: { pupils: 'normal', brows: 'unhappy', eyelids: 'crush', mouth: 'frown', },
+  agony: { pupils: 'normal', brows: 'unhappy', eyelids: 'crush', mouth: 'frown', },
   hurt: { pupils: 'normal', brows: 'happy', eyelids: 'raised', mouth: 'smiley', },
   bitter: { pupils: 'normal', brows: 'happy', eyelids: 'raised', mouth: 'smiley', },
   beg: { pupils: 'normal', brows: 'happy', eyelids: 'raised', mouth: 'smiley', },
@@ -15433,6 +15433,7 @@ zenaface["mouth_o"].src = "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiB
 
 const faceCache = new Map();
 const faceCacheZena = new Map();
+const faceCacheZenaStencil = new WeakMap();
 const colorize_tempcanvas = new OffscreenCanvas(1, 1);
 function componentToHex(c) {
   var hex = c.toString(16);
@@ -15449,30 +15450,52 @@ function hexToRgb(hex) {
     b: parseInt(result[3], 16)
   } : null;
 }
-const colorize = (image, r, g, b,x,y) => {
-  const offscreen = colorize_tempcanvas
-  offscreen.width = x || image.width
-  offscreen.height = y || image.height
+//const colorize = (image, r, g, b,x,y) => {
+//  const offscreen = colorize_tempcanvas
+//  offscreen.width = x || image.width
+//  offscreen.height = y || image.height
+//  const ctx = offscreen.getContext("2d");
+//
+//  ctx.globalCompositeOperation = "source-over"
+//  ctx.drawImage(image, 0, 0,x,y);
+//  ctx.globalCompositeOperation = "multiply" // cheap colorize method, just why
+//  ctx.fillStyle = rgbToHex(r,g,b);
+//  ctx.fillRect(0, 0, x || image.width, y || image.height);
+//  ctx.globalCompositeOperation = "destination-in"
+//  ctx.drawImage(image, 0, 0,x,y);
+//  
+////  const imageData = ctx.getImageData(0, 0, offscreen.width, offscreen.height);
+//
+////  for (let i = 0; i < imageData.data.length; i += 4) {
+////    imageData.data[i + 0] *= r/255;
+////    imageData.data[i + 1] *= g/255;
+////    imageData.data[i + 2] *= b/255;
+////  }
+//
+////  ctx.putImageData(imageData, 0, 0);
+//
+//  return offscreen;
+//}
+function zenacolorize(image, color){
+  let byColor = faceCacheZenaStencil.get(image);
+  if (!byColor) faceCacheZenaStencil.set(image, byColor = new Map());
+  let out = byColor.get(color);
+  if (out) return out;
+
+  const offscreen = new OffscreenCanvas(256, 192)
+  offscreen.width = 256
+  offscreen.height = 192
   const ctx = offscreen.getContext("2d");
 
   ctx.globalCompositeOperation = "source-over"
-  ctx.drawImage(image, 0, 0,x,y);
+  ctx.drawImage(image, 0, 0,256,192);
   ctx.globalCompositeOperation = "multiply" // cheap colorize method, just why
-  ctx.fillStyle = rgbToHex(r,g,b);
-  ctx.fillRect(0, 0, x || image.width, y || image.height);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 256, 192);
   ctx.globalCompositeOperation = "destination-in"
-  ctx.drawImage(image, 0, 0,x,y);
-  
-//  const imageData = ctx.getImageData(0, 0, offscreen.width, offscreen.height);
+  ctx.drawImage(image, 0, 0,256,192);
 
-//  for (let i = 0; i < imageData.data.length; i += 4) {
-//    imageData.data[i + 0] *= r/255;
-//    imageData.data[i + 1] *= g/255;
-//    imageData.data[i + 2] *= b/255;
-//  }
-
-//  ctx.putImageData(imageData, 0, 0);
-
+  if (image.complete !== false) byColor.set(color, offscreen); // don't cache a half-loaded image
   return offscreen;
 }
 function drawFaceZena(c,mood,blink,fv=0,extras) {
@@ -15505,20 +15528,20 @@ function drawFaceZena(c,mood,blink,fv=0,extras) {
 	} else if (M.mouth === 'o') {
 		mouthtex = zenaface["mouth_o"];
 	}
-	const bex = hexToRgb(extras.skincolor ? extras.skincolor : "#cccccc")
-	const skincolorr = bex.r,skincolorg = bex.g,skincolorb = bex.b
+	//const bex = hexToRgb(extras.skincolor ? extras.skincolor : "#cccccc")
+	//const skincolorr = bex.r,skincolorg = bex.g,skincolorb = bex.b
 	c.drawImage(eyebrowtex,0,32,256,192);
 	c.drawImage(mouthtex,0,32,256,192);
 	if (blink || iseyeheldclose) {
-		c.drawImage(colorize(eyelidtexclose,skincolorr,skincolorg,skincolorb,256,192),0,32);
+		c.drawImage(zenacolorize(eyelidtexclose,extras.skincolor || "#cccccc"),0,32);
 	} else {
 		
 		c.drawImage(zenaface["eyes"],0,32,256,192);
 		
-		c.drawImage(colorize(zenaface["pupil_left"],0x6e,0x0f,0x17,256,192),extras.pupilx ? extras.pupilx*8 : 0,extras.pupily ? extras.pupily*8+32 : 32);
-		c.drawImage(colorize(zenaface["pupil_right"],0x1d,0x1d,0x4f,256,192),extras.pupilx ? extras.pupilx*8 : 0,extras.pupily ? extras.pupily*8+32 : 32);
+		c.drawImage(zenacolorize(zenaface["pupil_left"],"#6e0f17"),extras.pupilx ? extras.pupilx*8 * (extras.pupilx < 0 ? 2 : 1) : 0,extras.pupily ? extras.pupily*8+32 : 32);
+		c.drawImage(zenacolorize(zenaface["pupil_right"],"#1d1d4f"),extras.pupilx ? extras.pupilx*8 * (extras.pupilx > 0 ? 2 : 1) : 0,extras.pupily ? extras.pupily*8+32 : 32);
 		
-		if (eyelidtexopen) c.drawImage(colorize(eyelidtexopen,skincolorr,skincolorg,skincolorb,256,192),0,32);
+		if (eyelidtexopen) c.drawImage(zenacolorize(eyelidtexopen,extras.skincolor || "#cccccc"),0,32);
 	}
 	c.restore();
 }
@@ -15727,7 +15750,7 @@ function faceMat(mood, blink, fv = 0) {
   faceCache.set(key, m); return m;
 }
 function faceMatZena(mood, blink, fv = 0, extras = {}) { // not cached for pupil movement
-  const cached = (extras.pupilx ? extras.pupilx == 0 : true) && (extras.pupily ? extras.pupily == 0 : true)
+  const cached = ((extras.pupilx ? extras.pupilx == 0 : true) && (extras.pupily ? extras.pupily == 0 : true)) || blink
   const key = mood + (blink ? '_b' : '') + (extras.skincolor ? ('_'+extras.skincolor) : '_#cccccc'); if (faceCacheZena.has(key) && cached) return faceCacheZena.get(key);
   const tex = canvasTex(256, 256, (c) => { drawFaceZena(c, mood, blink, fv & 1, extras); clearFaceBorder(c); }, { aniso: 8 });
   const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -16818,8 +16841,46 @@ const cellCount = () => G.N * G.N - (G.rescue && G.rescue.dead ? G.rescue.dead.l
 const live = () => G.pieces.filter(p => !p.discarded && p.state !== 'gone');
 const filled = () => G.pieces.reduce((a, p) => a + (p.pos ? p.cells.length : 0), 0);
 const isFull = () => filled() === cellCount();
-function occupied(except) { const s = new Set(); for (const p of G.pieces) if (p !== except && p.pos) for (const [u, v] of p.cells) s.add((p.pos.x + u) + ',' + (p.pos.y + v)); if (G.rescue && G.rescue.dead) for (const c of G.rescue.dead) s.add((c % G.N) + ',' + ((c / G.N) | 0)); return s; }
-function fits(p,x,y){const occ=occupied(p);return p.cells.every(([u,v])=>{let k=rvKey(x+u,y+v);return R.area.has(k)&&!occ.has(k)})}
+function occupied(except){
+	const s = new Set();
+	for (const p of G.pieces)
+		if (p !== except && p.pos)
+			for (const [u, v] of p.cells) s.add((p.pos.x + u) + ',' + (p.pos.y + v));
+	if (G.rescue && G.rescue.dead)
+		for (const c of G.rescue.dead) s.add((c % G.N) + ',' + ((c / G.N) | 0));
+	return s;
+}
+function buildzenamap(except){
+	const s = new Map();
+	for (const p of G.pieces)
+		if (p !== except && p.pos)
+			for (const [u, v] of p.cells) s.set((p.pos.x + u) + ',' + (p.pos.y + v),p);
+	return s;
+}
+function zenabounce(piece,x,y){
+	const bouncewith = piece.extras.zena || "#cccccc";
+	const bouncemap = buildzenamap(piece);
+	let iterx = -1
+	for (iterx; iterx <= 1; iterx++) {
+		let itery = -1
+		for (itery; itery <= 1; itery++) {
+			if (
+				piece.cells.some(([u,v])=>{
+					let k=(x+u+iterx)+","+(y+v+itery);
+					return bouncemap.has(k) ? bouncemap.get(k).extras.zena === bouncewith : false;
+				})
+			){
+				return true
+			}
+		}
+	}
+	return false
+}
+function fits(p,x,y){
+	const zenabounced = p.extras.zena ? zenabounce(p,x,y) : false
+	const occ=occupied(p);
+	return p.cells.every(([u,v])=>{let k=rvKey(x+u,y+v);return R.area.has(k)&&!occ.has(k)}) && !zenabounced
+}
 const samePlace = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
 function localDrop(p, x, y, prev) {
   let best = null, bd = 0.9; const nx = Math.round(x), ny = Math.round(y);
@@ -17246,14 +17307,12 @@ function clearPieces() {
   G.pieces = []; G.moves = []; G.discarded = 0; G.hold = null; G.selected = null; G.guide = null; hideGuide();
   if (G.cut) { clearCutPreview(); removeStrands(); if (SCI) SCI.visible = false; G.cut = null; }
 }
-function getcolor(property,i) {
+function getcolor(property,i,colorpal) {
+	if (property.zena) return property.zena;
 	if (property.cuttable) {
 		if (property.golden) return '#ceb953';
-		if (property.zena === "red") return '#da0015';
-		if (property.zena === "blue") return '#0202cb';
-		return PALETTE[colors[i % colors.length]];
+		return PALETTE[colorpal[i % colorpal.length]];
 	} else {
-		if (property.zena === "both") return '#cccccc';
 		return '#808080';
 	}
 }
@@ -17269,14 +17328,17 @@ function setupLevel(L, staged=false) {
 	const plan = {};
 	const piecesuncooked = leveldata.blocks.map((peace) => {const cells = decode(peace.shape,0), w = Math.max(...cells.map(c => c[0])) + 1, h = Math.max(...cells.map(c => c[1])) + 1; return {cells,w,h,data: peace};});
 	const pieces = piecesuncooked.map((q, i) => {
-		const p = newPiece({ cells: q.cells, w: q.w, h: q.h, color: andor(q.data.customcolor,q.data.customcolor,getcolor(q.data,i)), canCut: q.data.cuttable, state: 'run', seed: r() * 10, texSeed: hash32(L * 131 + i), extras: q.data });
+		if (q.data.zena === "red") q.data.zena = '#da0015'; // i just invented no same colors rule
+		if (q.data.zena === "blue") q.data.zena = '#0202cb'; // every zena piece repels the color of themshelves
+		if (q.data.zena === "both") q.data.zena = '#cccccc'; // alias
+		const p = newPiece({ cells: q.cells, w: q.w, h: q.h, color: andor(q.data.customcolor,q.data.customcolor,getcolor(q.data,i,colors)), canCut: q.data.cuttable, state: 'run', seed: r() * 10, texSeed: hash32(L * 131 + i), extras: q.data });
 		p.block = p.id; plan[p.block] = q.mod ? { type: 'cut', seam: q.mod.seam, keep: q.mod.keep } : q.sol ? { type: 'whole', pos: q.sol } : { type: 'decoy' };
 		return p;
 	});
 	Object.assign(R,{queued:[],area:rvRectangle(leveldata.size.x,leveldata.size.y),steps:[],goal:rvRectangle(leveldata.size.x,leveldata.size.y),tool:false,pending:null,hint:null,action:null,flash:0,hover:null,choices:new Set()});
 	BOARD.group.rotation.set(0,0,0);BOARD.group.scale.setScalar(1);BOARD.group.position.set(0,0,0);
 	G.cutsTotal = G.cutsLeft = leveldata.cuts;
-	G.N = Math.min(leveldata.size.x,leveldata.size.y);
+	G.N = Math.max(leveldata.size.x,leveldata.size.y);
 	G.rackOrder = pieces.slice();
 	G.plan = plan;
 	G.pieces = pieces;

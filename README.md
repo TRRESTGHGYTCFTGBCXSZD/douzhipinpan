@@ -6,11 +6,11 @@ Unlike the predecessor, all puzzles are hand-made, and the new mechanics will be
 
 ## New Mechanics
 
-### Gray Pieces
+### Gray Color
 <img src="markdown_stuff/graypiece.png" alt="Gray Piece" width="320"/>
 Cannot be cut, like already cut pieces in bin puzzles.
 
-### Golden Pieces
+### Gold Color
 <img src="markdown_stuff/goldpiece.png" alt="Golden Piece" width="320"/>
 Can be cut infinitely. For Example:
 <img src="markdown_stuff/goldpiece_cut1.png" alt="Golden Piece being cut" width="320"/>
@@ -19,12 +19,11 @@ Can be cut infinitely. For Example:
 ### Zena's Realm
 (UPCOMING) There's a new realm called Zena's Realm, where Zena Pieces live here. Strangely, those pieces repel each other, since those pieces are magnetic.
 
-#### Zena Pieces
+#### Zena Modifier
 <img src="markdown_stuff/zenapiece.png" alt="Zena Piece" width="320"/>
-No 2 Zena pieces can touch each other, including diagonally. it cannot be cut, since this piece is gray.
-There's a variant called Red Zena Pieces and Blue Zena pieces, but as we know, opposite poles attract, same poles repel.
 <img src="markdown_stuff/redzenapiece.png" alt="Red Zena Piece" width="320"/>
 <img src="markdown_stuff/bluezenapiece.png" alt="Blue Zena Piece" width="320"/>
+No identical colored pieces with Zena Modifier can touch each other, including diagonally. Can be combined with Gray Color.
 
 ## QOL
 - Puzzle select also includes the last unsolved level, removing the need of solving the puzzle.
