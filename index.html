@@ -9714,9 +9714,10 @@ const PaperDoor = (() => {
     if(!p.isPart && p.hasFace)setMood(p,'hope',.16);
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
-  // Leave the current board on screen until the next board has actually drawn.
   /*
-  const destination='utopia.html?v=27&via=corner';
+  // Leave the current board on screen until the next board has actually drawn.
+  const destination='utopia.html?v=28&via=corner';
+  let turning=null, hush=0;
   */
   const destination='zena-realm/index.html?v=22&via=corner';
   let turning=null, hush=0;
@@ -9736,12 +9737,8 @@ const PaperDoor = (() => {
       try{booting=frame.contentWindow.utopiaReady}catch{} // the browser's own error page has none
       if(!booting){dropped(frame);return;}
       arrived=true;broken=0;
-      if(inside){connected(frame);return;}
-      booting.then(()=>{
-        if(film!==frame || inside)return;
-        world.hidden=true;
-        if(missed){missed=false;bigUntil=G.time+3.1;}
-      },()=>{if(film===frame && !inside)discard();});
+      booting.then(()=>{if(film===frame && !inside)waiting();},()=>{if(film===frame && !inside)discard();});
+      if(inside)connected(frame);
     });
     frame.addEventListener('error',()=>dropped(frame));
     world.append(frame);
@@ -9756,6 +9753,11 @@ const PaperDoor = (() => {
       else dropped(frame);
     };
     setTimeout(look,8000*(1+Math.min(broken,4)));
+  }
+  // Started up out of sight after the player was sent back: the corner lifts again.
+  function waiting(){
+    world.hidden=true;
+    if(missed){missed=false;bigUntil=G.time+3.1;}
   }
   function discard(){film?.remove();film=null;arrived=missed=false;}
   function dropped(frame){
@@ -9845,9 +9847,17 @@ const PaperDoor = (() => {
     try{
       const id=stepId,w=frame.contentWindow,doc=frame.contentDocument;
       const current=()=>id===stepId && film===frame && !closing && inside;
+      let started=false;
       clearTimeout(wait);
-      wait=setTimeout(()=>{if(current())failed(frame);},20000);
+      // A slow phone with a tall pile can need longer than this to start the page up. Throwing the page away
+      // made every try begin again from nothing, so it never opened. Keep it as long as it is still at work.
+      wait=setTimeout(()=>{
+        if(!current())return;
+        if(!started && Date.now()-(w.utopiaBeat||0)>15000){failed(frame);return;}
+        giveUp();if(started)waiting();
+      },20000);
       await w.utopiaReady;
+      started=true;
       if(!current())return;
       const game=w.__bp;
       if(!game?.paper || !game.revolt){failed(frame);return;}

@@ -14617,7 +14617,9 @@ const lighting=(async()=>{
   }catch{return null;}
 })();
 let lastYield=performance.now();
+window.utopiaBeat=Date.now(); // the puzzle outside tells a slow start from a stuck one by this
 async function yieldScene(budget=9){
+  window.utopiaBeat=Date.now();
   if(performance.now()-lastYield<budget)return;
   if(window.scheduler?.yield)await scheduler.yield();
   else await new Promise(resolve=>setTimeout(resolve,0));
@@ -15203,7 +15205,8 @@ function buildEnv() {
   es.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
   return envRT.texture;
 }
-const bakedEnv=await lighting;
+// Some browsers never answer when a page opened from a file unpacks a stream. The same light can be made here instead.
+const bakedEnv=await Promise.race([lighting,new Promise(resolve=>setTimeout(resolve,2500,null))]);
 let ENV=renderer.soft?null:(bakedEnv||buildEnv());
 const ENV_USERS = []; // Shared effects with environment reflections
 
